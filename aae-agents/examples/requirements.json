@@ -1,0 +1,5 @@
+[
+  {"id": "BR-001", "title": "Online ordering", "description": "Customers must be able to browse the catalogue, place an order and pay online by card. Orders over 500 EUR need manager approval.", "stakeholder": "Head of Sales"},
+  {"id": "BR-002", "title": "Order status notifications", "description": "Customers should be told by email or SMS whenever the state of their order changes.", "stakeholder": "Customer Support"},
+  {"id": "BR-003", "title": "Sales reporting", "description": "Managers want a weekly report of revenue per product category, ideally user friendly.", "stakeholder": "Finance"}
+]

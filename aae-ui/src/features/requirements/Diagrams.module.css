@@ -1,0 +1,21 @@
+.diagram { display: flex; flex-direction: column; gap: 8px; }
+.svg { overflow-x: auto; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: #fff; }
+.svg svg { max-width: 100%; height: auto; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.source { margin: 0; padding: 12px; max-height: 320px; overflow: auto; background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: var(--radius-md); font-size: 12px; }
+.muted { color: var(--color-text-muted); font-size: 13px; margin: 0; }
+.renderError { margin: 0; padding: 10px 12px; background: var(--color-danger-soft); color: #b42318; border-radius: var(--radius-md); font-size: 13px; }
+.item { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-top: 1px solid var(--color-border); }
+.item:first-child { border-top: 0; padding-top: 0; }
+.itemHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.itemTitle { font-size: 15px; font-weight: 600; margin: 0; }
+.stale { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-warning-soft); color: #a7620a; font-size: 13px; flex-wrap: wrap; }
+.form { display: grid; gap: 12px; }
+.form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 500; }
+.form textarea { padding: 9px 11px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); font: inherit; background: var(--color-surface); color: var(--color-text); resize: vertical; }
+.formActions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.reqGroup { margin-bottom: 18px; }
+.reqHead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
+.stacks { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.stacks legend { font-size: 12.5px; font-weight: 500; padding: 0 4px; }
+.stacks input { padding: 6px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); font: inherit; background: var(--color-surface); color: var(--color-text); }

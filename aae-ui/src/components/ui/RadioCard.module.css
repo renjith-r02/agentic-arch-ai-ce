@@ -1,0 +1,13 @@
+.card {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface); cursor: pointer; transition: border-color .15s, background .15s;
+}
+.card:hover { border-color: var(--color-border-strong); }
+.checked, .checked:hover { border-color: var(--color-primary-border); background: #f3f7ff; }
+.radio { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--color-primary); flex: none; }
+.body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.titleRow { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.title { font-weight: 600; font-size: 15px; }
+.description { color: var(--color-text-muted); font-size: 13px; }
+.footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

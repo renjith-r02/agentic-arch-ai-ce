@@ -1,0 +1,24 @@
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  height: var(--topbar-height); display: flex; align-items: center; gap: 12px;
+  padding: 0 28px; background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+}
+.menu { display: none; }
+.projectSwitcher { display: flex; align-items: center; gap: 8px; color: var(--color-text); }
+.switchLabel { font-weight: 500; }
+.selectWrap { position: relative; display: flex; align-items: center; }
+.selectWrap select { appearance: none; border: 0; background: transparent; font-weight: 600; padding: 6px 26px 6px 8px; cursor: pointer; border-radius: var(--radius-sm); }
+.selectWrap select:hover { background: var(--color-surface-muted); }
+.selectWrap svg { position: absolute; right: 6px; pointer-events: none; }
+.right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.bellWrap { position: relative; display: inline-flex; }
+.dot { position: absolute; top: 7px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-danger); border: 2px solid var(--color-surface); }
+
+@media (max-width: 960px) {
+  .menu { display: inline-grid; }
+  .topbar { padding: 0 16px; }
+}
+@media (max-width: 640px) {
+  .switchLabel, .onboard { display: none; }
+}
+.userPick select { border: 1px solid var(--color-border); background: var(--color-surface); border-radius: var(--radius-md); padding: 6px 8px; font-size: 13px; max-width: 170px; }

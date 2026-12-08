@@ -1,0 +1,28 @@
+[project]
+name = "aae-api"
+version = "0.1.0"
+description = "HTTP API for AAE: projects, requirements analysis and prioritisation"
+requires-python = ">=3.13"
+dependencies = [
+    "aae-agents",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "python-multipart>=0.0.12",
+]
+
+[dependency-groups]
+dev = ["pytest>=9", "httpx>=0.28"]
+
+[tool.uv.sources]
+aae-agents = { path = "../aae-agents", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["aae_api"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore:Payload indexes have no effect:UserWarning"]

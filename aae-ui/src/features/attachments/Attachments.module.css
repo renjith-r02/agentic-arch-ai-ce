@@ -1,0 +1,16 @@
+.drop { border: 2px dashed var(--color-border-strong); border-radius: var(--radius-md); padding: 14px; text-align: center; color: var(--color-text-muted); font-size: 13px; display: flex; flex-direction: column; gap: 8px; align-items: center; outline: none; }
+.drop:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.dropActive { border-color: var(--color-primary); background: var(--color-primary-soft); color: var(--color-text); }
+.grid { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.item { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface); display: flex; flex-direction: column; }
+.thumb { display: block; width: 100%; height: 130px; object-fit: cover; background: var(--color-surface-muted); border: 0; padding: 0; cursor: zoom-in; }
+.thumbBtn { border: 0; padding: 0; background: none; cursor: zoom-in; display: block; width: 100%; }
+.meta { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.name { font-weight: 600; word-break: break-all; }
+.muted { color: var(--color-text-muted); font-size: 12px; margin: 0; }
+.caption { width: 100%; padding: 6px 8px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); font: inherit; font-size: 12px; background: var(--color-surface); color: var(--color-text); }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.error { margin: 8px 0 0; padding: 8px 10px; background: var(--color-danger-soft); color: #b42318; border-radius: var(--radius-md); font-size: 13px; }
+.backdrop { position: fixed; inset: 0; background: rgb(15 27 45 / 80%); display: grid; place-items: center; z-index: 70; padding: 20px; }
+.viewer { max-width: min(1200px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 8px; background: var(--color-surface); border-radius: var(--radius-lg); padding: 14px; }
+.viewer img { max-width: 100%; max-height: 72vh; object-fit: contain; align-self: center; }

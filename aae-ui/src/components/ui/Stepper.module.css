@@ -1,0 +1,23 @@
+.stepper { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 12px; }
+.step { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+.step:last-child { flex: 0 0 auto; }
+.stepButton { display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; text-align: left; cursor: default; }
+button.stepButton { cursor: pointer; }
+.circle {
+  width: 34px; height: 34px; border-radius: 50%; flex: none;
+  display: grid; place-items: center; font-weight: 600;
+  border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text);
+}
+.text { display: flex; flex-direction: column; min-width: 0; }
+.title { font-weight: 600; white-space: nowrap; }
+.subtitle { font-size: 12px; color: var(--color-text-muted); white-space: nowrap; }
+.connector { flex: 1; height: 2px; background: var(--color-border); min-width: 24px; }
+.current .circle { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.current .title { color: var(--color-primary); }
+.complete .circle { background: var(--color-primary-soft); border-color: var(--color-primary-border); color: var(--color-primary); }
+.complete .connector { background: var(--color-primary); }
+
+@media (max-width: 720px) {
+  .text { display: none; }
+  .current .text { display: flex; }
+}

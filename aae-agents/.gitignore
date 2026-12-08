@@ -1,0 +1,5 @@
+.env
+qdrant_storage/
+output/
+.venv/
+/uv.lock

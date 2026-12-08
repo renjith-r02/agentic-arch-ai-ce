@@ -1,0 +1,6 @@
+.avatar { display: inline-grid; place-items: center; border-radius: 50%; font-weight: 600; flex: none; }
+.sm { width: 24px; height: 24px; font-size: 10px; }
+.md { width: 36px; height: 36px; font-size: 13px; }
+.lg { width: 42px; height: 42px; font-size: 15px; }
+.slate { background: #5d6f8d; color: #fff; }
+.blue { background: var(--color-primary); color: #fff; }

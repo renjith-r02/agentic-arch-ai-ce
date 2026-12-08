@@ -1,0 +1,57 @@
+.toolbar { display: grid; grid-template-columns: minmax(200px, 1fr) 180px 200px auto; gap: 14px; margin-bottom: 20px; }
+.search, .selectBox {
+  position: relative; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px;
+  background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+}
+.search:focus-within, .selectBox:focus-within { border-color: var(--color-primary); }
+.search input { border: 0; outline: none; flex: 1; background: transparent; color: var(--color-text); min-width: 0; }
+.selectBox select { appearance: none; border: 0; outline: none; background: transparent; width: 100%; color: var(--color-text); cursor: pointer; padding-right: 20px; }
+.selectBox svg { position: absolute; right: 14px; pointer-events: none; }
+.sortBtn { width: 46px; height: 46px; }
+
+.list { display: flex; flex-direction: column; gap: 16px; }
+.list[aria-busy='true'] { opacity: .6; }
+.card {
+  display: flex; align-items: center; gap: 20px; padding: 20px;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm); transition: box-shadow .15s, border-color .15s; position: relative;
+}
+.card:hover { box-shadow: var(--shadow-md); border-color: var(--color-border-strong); }
+.projectIcon { width: 68px; height: 68px; border-radius: var(--radius-md); display: grid; place-items: center; color: #fff; flex: none; }
+.blue { background: var(--color-primary); }
+.purple { background: #6a4bd6; }
+.green { background: #3aa45a; }
+.cardBody { flex: 1; min-width: 0; }
+.cardTitle { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 600; }
+.cardLink { color: var(--color-text); }
+/* Make the whole card clickable via the title link. */
+.cardLink::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-lg); }
+.cardDesc { margin: 6px 0 12px; color: var(--color-text); }
+.meta { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 26px; color: var(--color-text-muted); font-size: 13px; }
+.meta li { display: inline-flex; align-items: center; gap: 6px; }
+.cardActions { display: flex; align-items: center; gap: 12px; position: relative; z-index: 1; }
+.chevron { color: var(--color-text-muted); }
+
+.empty { display: grid; place-items: center; gap: 8px; padding: 48px; color: var(--color-text-muted); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-lg); }
+
+.pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; color: var(--color-text-muted); flex-wrap: wrap; gap: 12px; }
+.pager { display: flex; gap: 8px; align-items: center; }
+.pageBtn, .pageActive { width: 40px; height: 36px; border-radius: var(--radius-md); border: 1px solid var(--color-border-strong); background: var(--color-surface); cursor: pointer; }
+.pageActive { border-color: var(--color-primary); color: var(--color-primary); font-weight: 600; }
+
+@media (max-width: 900px) {
+  .toolbar { grid-template-columns: 1fr 1fr auto; }
+  .search { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .card { flex-wrap: wrap; }
+  .projectIcon { width: 52px; height: 52px; }
+}
+
+.banner { display: flex; align-items: center; gap: 8px; padding: 12px 14px; margin-bottom: 16px; border-radius: var(--radius-md); background: var(--color-success-soft); color: #1f7a3a; }
+.menuWrap { position: relative; }
+.menu { position: absolute; right: 0; top: 100%; z-index: 10; min-width: 170px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding: 4px; display: flex; flex-direction: column; }
+.menu a, .menu button { display: block; text-align: left; padding: 8px 10px; border: 0; background: none; border-radius: var(--radius-sm); font: inherit; font-size: 13px; color: var(--color-text); cursor: pointer; text-decoration: none; }
+.menu a:hover, .menu button:hover { background: var(--color-surface-muted); }
+.menu .menuDanger { color: #b42318; }

@@ -1,0 +1,13 @@
+.backdrop { position: fixed; inset: 0; background: rgb(15 27 45 / 50%); display: grid; place-items: center; z-index: 60; padding: 16px; }
+.dialog { width: min(560px, 100%); max-height: 90vh; overflow-y: auto; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+.title { margin: 0; font-size: 18px; display: flex; gap: 8px; align-items: center; color: #b42318; }
+.body { display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+.body p { margin: 0; }
+.list { margin: 0; padding: 12px 14px 12px 30px; background: var(--color-danger-soft); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.note { color: var(--color-text-muted); font-size: 13px; }
+.note code { font-size: 12px; }
+.confirm { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.confirm input { padding: 9px 11px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); font: inherit; }
+.error { padding: 10px 12px; background: var(--color-danger-soft); color: #b42318; border-radius: var(--radius-md); font-size: 13px; }
+.actions { display: flex; justify-content: flex-end; gap: 10px; }
+.danger:not(:disabled) { background: var(--color-danger); border-color: var(--color-danger); }
