@@ -6,6 +6,7 @@ import os
 from fastapi import APIRouter, Depends, FastAPI, File, Form, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from requirements_analysis.config import local_user
@@ -375,12 +376,12 @@ def set_project_coding_agents(project_id: str, body: ProjectCodingAgentsIn, svc:
 
 
 @router.get("/projects/{project_id}/agent-setup", tags=["projects"])
-def get_agent_setup(project_id: str, client: str, repository_id: str | None = Query(None, alias="repositoryId"), transport: str = "stdio",
+def get_agent_setup(project_id: str, client: str, repository_id: str | None = Query(None, alias="repositoryId"), transport: str = "http",
                     mcp_url: str | None = Query(None, alias="mcpUrl"), mcp_dir: str | None = Query(None, alias="mcpDir", max_length=500),
                     svc: AnalysisService = Svc) -> dict:
     """The files a developer copies into a repository so a coding tool (`client`: claude, copilot, antigravity, other) works with AAE on this project:
     the instruction file (CLAUDE.md, AGENTS.md, ...) and the MCP configuration. `repositoryId` makes them specific to one repository; `transport`
-    is `stdio` (the tool starts aae-mcp from `mcpDir`) or `http` (it connects to a running server at `mcpUrl`)."""
+    is `http` (default: it connects to the running AAE server's /mcp, or `mcpUrl`) or `stdio` (the tool starts aae-mcp from `mcpDir`)."""
     return camelize(svc.agent_setup(project_id, client, repository_id=repository_id, transport=transport, mcp_url=mcp_url, mcp_dir=mcp_dir))
 
 
@@ -709,6 +710,18 @@ def set_requirement_status(project_id: str, req_id: str, body: StatusIn, svc: An
 def search_knowledge(q: str, op: list[str] = Query(default=[]), limit: int = Query(5, ge=1, le=20),
                      svc: AnalysisService = Svc) -> list[dict]:
     return svc.search_knowledge(q, op, limit)
+
+
+class IngestIn(BaseModel):
+    recreate: bool = False
+
+
+@router.post("/knowledge/ingest", tags=["knowledge"])
+def ingest_knowledge(body: IngestIn, svc: AnalysisService = Svc) -> dict:
+    """Load the bundled business-analysis knowledge base into Qdrant (what `aae ingest` calls while the server is running)."""
+    from requirements_analysis.ingestion.load import ingest_knowledge as ingest
+
+    return ingest(svc.kb, recreate=body.recreate)
 
 
 def create_app(service: AnalysisService | None = None, auto_sync: bool = False) -> FastAPI:

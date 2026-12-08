@@ -21,7 +21,7 @@ describe('api()', () => {
   it('explains when the API is unreachable', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('fetch failed'));
     await expect(api('/x')).rejects.toBeInstanceOf(ApiError);
-    await expect(api('/x')).rejects.toThrow(/aae-api/);
+    await expect(api('/x')).rejects.toThrow(/aae start/);
   });
 });
 

@@ -75,7 +75,7 @@ class TestSupportedAgentsPerProject:
 
 class TestSetupFiles:
     def test_claude_gets_a_claude_md_for_the_project_and_an_mcp_json(self, svc) -> None:
-        result = svc.agent_setup("aae", "claude", mcp_dir="/opt/aae/aae-mcp")
+        result = svc.agent_setup("aae", "claude", transport="stdio", mcp_dir="/opt/aae/aae-mcp")
         files = {f["path"]: f["content"] for f in result["files"]}
         assert set(files) == {"CLAUDE.md", ".mcp.json"} and result["agent"] == "Claude"
         text = files["CLAUDE.md"]
@@ -105,7 +105,7 @@ class TestSetupFiles:
         assert [f["path"] for f in svc.agent_setup("aae", "copilot")["files"]] == [".github/copilot-instructions.md", ".vscode/mcp.json"]
         assert [f["path"] for f in svc.agent_setup("aae", "antigravity")["files"]] == ["AGENTS.md", "mcp_config.json"]
         assert [f["path"] for f in svc.agent_setup("aae", "other")["files"]] == ["AGENTS.md", "mcp.json"]
-        vscode = json.loads(svc.agent_setup("aae", "copilot", mcp_dir="/x")["files"][1]["content"])
+        vscode = json.loads(svc.agent_setup("aae", "copilot", transport="stdio", mcp_dir="/x")["files"][1]["content"])
         assert list(vscode) == ["servers"] and vscode["servers"]["aae"]["type"] == "stdio"  # VS Code calls the section `servers`
 
     def test_a_running_server_is_reached_over_http(self, svc) -> None:
@@ -122,6 +122,10 @@ class TestSetupFiles:
         assert any("No supported agent uses the 'copilot' tool" in n for n in other["notes"])
         assert any("not generated in its own format" in n for n in svc.agent_setup("aae", "antigravity")["notes"])
 
+    def test_the_running_aae_server_is_the_default(self, svc) -> None:
+        config = json.loads(svc.agent_setup("aae", "claude")["files"][1]["content"])
+        assert config == {"mcpServers": {"aae": {"type": "http", "url": "http://127.0.0.1:8100/mcp"}}}
+
     def test_bad_requests_are_refused_with_a_reason(self, svc) -> None:
         with pytest.raises(ServiceError, match="client must be one of"):
             svc.agent_setup("aae", "vim")
@@ -131,7 +135,7 @@ class TestSetupFiles:
             with pytest.raises(ServiceError, match="MCP URL"):
                 svc.agent_setup("aae", "claude", transport="http", mcp_url=bad)
         with pytest.raises(ServiceError, match="directory"):
-            svc.agent_setup("aae", "claude", mcp_dir="/x\n/y")
+            svc.agent_setup("aae", "claude", transport="stdio", mcp_dir="/x\n/y")
         with pytest.raises(NotFound):
             svc.agent_setup("aae", "claude", repository_id="nope")
         with pytest.raises(NotFound):
@@ -141,7 +145,7 @@ class TestSetupFiles:
 class TestGenerator:
     def test_names_cannot_break_out_of_the_markdown_or_the_json(self) -> None:
         project = ProjectInfo("p1", "Evil `name`\n# injected heading", "EV", "line one\nline two")
-        files = generate_setup("claude", project, None, McpConnection(directory='/opt/"quoted"/aae-mcp'), ("Claude", ["Claude"]))
+        files = generate_setup("claude", project, None, McpConnection(transport="stdio", directory='/opt/"quoted"/aae-mcp'), ("Claude", ["Claude"]))
         text = files[0].content
         assert "\n# injected heading" not in text and "Evil 'name' # injected heading" in text and "Project: line one line two" in text
         assert json.loads(files[1].content)["mcpServers"]["aae"]["args"][1] == '/opt/"quoted"/aae-mcp'  # valid JSON, value intact
@@ -150,4 +154,4 @@ class TestGenerator:
         with pytest.raises(SetupInputError):
             mcp_config("claude", McpConnection(transport="http", url="not a url"))
         with pytest.raises(SetupInputError):
-            mcp_config("claude", McpConnection(directory="   "))
+            mcp_config("claude", McpConnection(transport="stdio", directory="   "))

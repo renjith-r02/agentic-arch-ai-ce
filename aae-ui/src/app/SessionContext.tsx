@@ -1,18 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { users as fallbackUsers } from '@/data/mockData';
 import { projectService } from '@/services/projectService';
 import { settingsService } from '@/services/settingsService';
-import { setActingUser } from '@/services/http';
 import type { AccessArea, Me, Project, User } from '@/types';
 
 interface SessionValue {
+  /** The developer using this local installation (there is one user and no login). */
   user: User;
-  /** People you can act as (there is no login yet). */
-  users: User[];
-  switchUser: (id: string) => void;
-  /** What the signed-in user may do; undefined until loaded. */
   me: Me | undefined;
-  /** Whether the user may read / write an area of the current project. Always true while access enforcement is off or unknown. */
+  /** Kept for the pages that ask: the local user may do everything. */
   can: (area: AccessArea, level?: 'read' | 'write') => boolean;
   projects: Project[];
   currentProject: Project | undefined;
@@ -24,15 +19,12 @@ interface SessionValue {
 
 const SessionContext = createContext<SessionValue | null>(null);
 const KEY = 'aae.currentProject';
-const USER_KEY = 'aae.user';
+/** Shown until /api/me answers. */
+const PLACEHOLDER: User = { id: 'u-local', name: 'You', email: '', role: 'Developer' };
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  // In a real app the user comes from your auth provider; for now anyone in the directory can be selected.
-  const [users, setUsers] = useState<User[]>(fallbackUsers);
-  const [userId, setUserId] = useState<string>(() => localStorage.getItem(USER_KEY) ?? fallbackUsers[0]!.id);
   const [me, setMe] = useState<Me>();
-  setActingUser(userId);
-  const user = users.find((u) => u.id === userId) ?? users[0]!;
+  const user = me?.user ?? PLACEHOLDER;
   const [projects, setProjects] = useState<Project[]>([]);
   const [currentId, setCurrentId] = useState<string | undefined>(() => localStorage.getItem(KEY) ?? undefined);
   const [projectsError, setProjectsError] = useState<string>();
@@ -47,20 +39,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void projectService.getOnboardingOptions().then((o) => o.users.length && setUsers(o.users)).catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    setMe(undefined);
     void settingsService.me().then(setMe).catch(() => undefined);
     void refreshProjects();
-  }, [refreshProjects, userId]);
-
-  const switchUser = useCallback((id: string) => {
-    localStorage.setItem(USER_KEY, id);
-    setActingUser(id);
-    setUserId(id);
-  }, []);
+  }, [refreshProjects]);
 
   const currentProject = useMemo(() => projects.find((p) => p.id === currentId) ?? projects[0], [projects, currentId]);
   const setCurrentProject = useCallback((p: Project) => {
@@ -68,18 +49,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setCurrentId(p.id);
   }, []);
 
-  const can = useCallback(
-    (area: AccessArea, level: 'read' | 'write' = 'write') => {
-      if (!me?.enforce || !currentProject) return true;
-      const grant = me.projects[currentProject.id]?.access[area] ?? 'none';
-      return grant === 'write' || (grant === 'read' && level === 'read');
-    },
-    [me, currentProject],
-  );
+  const can = useCallback(() => true, []);
 
   const value = useMemo(
-    () => ({ user, users, switchUser, me, can, projects, currentProject, setCurrentProject, refreshProjects, projectsError }),
-    [user, users, switchUser, me, can, projects, currentProject, setCurrentProject, refreshProjects, projectsError],
+    () => ({ user, me, can, projects, currentProject, setCurrentProject, refreshProjects, projectsError }),
+    [user, me, can, projects, currentProject, setCurrentProject, refreshProjects, projectsError],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

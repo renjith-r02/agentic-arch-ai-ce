@@ -9,13 +9,14 @@ tool to the AAE MCP server. Everything is pure text generation: nothing is writt
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass
 from typing import Final, Literal
 
 Transport = Literal["stdio", "http"]
 
-DEFAULT_MCP_URL: Final = "http://127.0.0.1:8001/mcp"
+DEFAULT_MCP_URL: Final = f"http://127.0.0.1:{os.environ.get('AAE_PORT', '8100')}/mcp"  # the MCP endpoint of `aae start`
 SERVER_NAME: Final = "aae"
 MAX_FIELD_LENGTH: Final = 500
 _URL = re.compile(r"https?://\S+")
@@ -86,9 +87,9 @@ class RepositoryInfo:
 
 @dataclass(frozen=True, slots=True)
 class McpConnection:
-    """How the tool reaches the AAE MCP server: started locally over stdio, or over HTTP."""
+    """How the tool reaches the AAE MCP server: over HTTP at the running `aae start` server (default), or started over stdio from a source checkout."""
 
-    transport: Transport = "stdio"
+    transport: Transport = "http"
     directory: str = ""
     url: str = DEFAULT_MCP_URL
 

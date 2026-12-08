@@ -878,54 +878,15 @@ export interface ModelSettings {
   };
 }
 
-// ---- Access control (users, groups, project access) ----
+// ---- The local user ----
+/** Areas a page may ask about (`useCan`); the one local user may do everything. */
 export type AccessArea = 'tickets' | 'requirements' | 'repositories' | 'architecture';
-export type AccessLevel = 'none' | 'read' | 'write';
-export type AccessRole = 'project-admin' | 'contributor' | 'viewer' | 'custom';
 
 export interface Me {
   user: User;
   platformAdmin: boolean;
-  /** When off, the API does not check access: everyone can do everything. */
   enforce: boolean;
-  projects: Record<string, { admin: boolean; access: Record<AccessArea, AccessLevel>; via: string[] }>;
   adminProjects: string[];
-}
-
-export interface AccessUser extends User {
-  title: string;
-  platformAdmin: boolean;
-  active: boolean;
-}
-
-export interface AccessGroup {
-  id: string;
-  name: string;
-  description: string;
-  memberIds: string[];
-}
-
-export interface ProjectMember {
-  projectId: string;
-  subjectType: 'user' | 'group';
-  subjectId: string;
-  name: string;
-  role: AccessRole;
-  admin: boolean;
-  access: Record<AccessArea, AccessLevel>;
-  updatedAt: string | null;
-  updatedBy: string | null;
-}
-
-export interface AccessView {
-  enforce: boolean;
-  canManageGlobal: boolean;
-  areas: Record<AccessArea, string>;
-  roles: Record<AccessRole, string>;
-  levels: AccessLevel[];
-  users: AccessUser[];
-  groups: AccessGroup[];
-  projects: Array<{ id: string; name: string; members: ProjectMember[] }>;
 }
 
 // ---- Repository analysis: classes by purpose <-> requirements ----

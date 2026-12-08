@@ -1,0 +1,56 @@
+[project]
+name = "aae"
+version = "0.1.0"
+description = "AAE (Agentic Architecture Evolution): requirements analysis, standards, code-graph impact analysis and implementation briefs for coding agents. Runs locally with just Python."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    # requirements_analysis (the agents and stores)
+    "anthropic>=2.7.0",
+    "cryptography>=44",
+    "falkordb>=1.8.2",
+    "falkordblite>=0.13; sys_platform != 'win32'",  # embedded FalkorDB server (code graph), Linux and macOS: no Docker
+    "fastembed>=0.9.1",            # local embeddings
+    "google-genai>=3.0.0",
+    "openai>=3.52.0",
+    "pillow>=13.0.0",
+    "pydantic>=2.14.3",
+    "pydantic-settings>=2.16.2",
+    "python-dotenv>=1.0",
+    "pyyaml>=6.0.3",
+    "qdrant-client>=1.20.0",       # embedded Qdrant (vectors): no server
+    "typer>=0.29.0",
+    # aae_api
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "python-multipart>=0.0.12",
+    # aae_mcp
+    "mcp>=1.2",
+]
+
+[project.scripts]
+aae = "aae.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=9", "pytest-asyncio>=0.24", "httpx>=0.28"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# One wheel with four top-level packages: the `aae` launcher, and the three components from their folders.
+[tool.hatch.build.targets.wheel]
+packages = ["aae", "aae-agents/requirements_analysis", "aae-api/aae_api", "aae-mcp/aae_mcp"]
+artifacts = ["aae/ui/**"]  # the built web UI (git-ignored; produced by hatch_build.py)
+
+[tool.hatch.build.targets.wheel.hooks.custom]
+path = "hatch_build.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["aae", "aae-agents/requirements_analysis", "aae-api/aae_api", "aae-mcp/aae_mcp", "aae-ui/src", "aae-ui/public", "aae-ui/index.html",
+           "aae-ui/package.json", "aae-ui/package-lock.json", "aae-ui/tsconfig*.json", "aae-ui/vite.config.ts", "hatch_build.py", "README.md"]
+artifacts = ["aae/ui/**"]
+exclude = ["**/__pycache__"]
+
+[tool.hatch.build.targets.sdist.hooks.custom]
+path = "hatch_build.py"

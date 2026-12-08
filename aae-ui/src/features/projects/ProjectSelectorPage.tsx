@@ -20,11 +20,9 @@ export default function ProjectSelectorPage() {
   const location = useLocation();
   const nav = location.state as { created?: string; repositories?: number; scanning?: number; warnings?: string[] } | null;
   const created = nav?.created;
-  const { setCurrentProject, refreshProjects, me } = useSession();
+  const { setCurrentProject, refreshProjects } = useSession();
   const [deleting, setDeleting] = useState<Project>();
   const [deletedName, setDeletedName] = useState<string>();
-  // Project admins (and platform admins) can delete; while access enforcement is off everyone can.
-  const canDelete = (p: Project) => !me?.enforce || me.platformAdmin || Boolean(me.projects[p.id]?.admin);
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<NonNullable<ProjectQuery['status']>>('All');
@@ -125,7 +123,7 @@ export default function ProjectSelectorPage() {
       ) : (
         <div className={styles.list} aria-busy={loading}>
           {visible.map((p) => (
-            <ProjectCard key={p.id} project={p} onSelect={handleSelect} onDelete={canDelete(p) ? setDeleting : undefined} />
+            <ProjectCard key={p.id} project={p} onSelect={handleSelect} onDelete={setDeleting} />
           ))}
         </div>
       )}

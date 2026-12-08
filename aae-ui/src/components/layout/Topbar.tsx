@@ -6,7 +6,7 @@ import styles from './Topbar.module.css';
 
 export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   const navigate = useNavigate();
-  const { user, users, switchUser, projects, currentProject, setCurrentProject } = useSession();
+  const { user, projects, currentProject, setCurrentProject } = useSession();
 
   return (
     <header className={styles.topbar}>
@@ -45,12 +45,7 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
           <IconButton icon="bell" label="Notifications (1 unread)" />
           <span className={styles.dot} aria-hidden />
         </span>
-        <label className={styles.userPick}>
-          <span className="sr-only">Signed in as</span>
-          <select aria-label="Switch user" value={user.id} onChange={(e) => switchUser(e.target.value)}>
-            {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </select>
-        </label>
+        <span className={styles.userPick} title={user.email || undefined}>{user.name}</span>
         <Avatar name={user.name} tone="blue" />
       </div>
     </header>

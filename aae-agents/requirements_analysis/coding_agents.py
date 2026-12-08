@@ -61,7 +61,7 @@ class CodingAgents:
         client: str,
         *,
         repository_id: str | None = None,
-        transport: str = "stdio",
+        transport: str = "http",
         mcp_url: str | None = None,
         mcp_dir: str | None = None,
     ) -> dict[str, Any]:
@@ -71,7 +71,7 @@ class CodingAgents:
             project_id: The AAE project.
             client: The coding tool: one of `CODING_CLIENTS`.
             repository_id: A repository of the project to make the files specific to, or None.
-            transport: ``stdio`` (the tool starts aae-mcp itself) or ``http`` (it connects to a running aae-mcp).
+            transport: ``http`` (default: it connects to the MCP endpoint of the running `aae start` server) or ``stdio`` (the tool starts aae-mcp from a source checkout while AAE is not running).
             mcp_url: The URL of the running MCP server (``http`` only); a local default when omitted.
             mcp_dir: The aae-mcp directory (``stdio`` only); this installation's when omitted.
 

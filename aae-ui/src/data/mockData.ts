@@ -1,15 +1,8 @@
 /**
-" * Remaining fixtures: the signed-in user and legacy `REQ-xxxx` architecture specs.
+" * Remaining fixtures: legacy `REQ-xxxx` architecture specs.
  * Projects and requirements now come from aae-api.
  */
-import type { RequirementDetail, User } from '@/types';
-
-export const users: User[] = [
-  { id: 'u-alex', name: 'Alex Johnson', email: 'alex.johnson@acme.com', role: 'Platform Admin' },
-  { id: 'u-morgan', name: 'Alex Morgan', email: 'alex.morgan@acme.com', role: 'Standards Lead' },
-  { id: 'u-amit', name: 'Amit Kumar', email: 'amit.kumar@acme.com', role: 'Solution Architect' },
-  { id: 'u-jamie', name: 'Jamie Lin', email: 'jamie.lin@acme.com', role: 'Engineer' },
-];
+import type { RequirementDetail } from '@/types';
 
 export const requirementDetails: Record<string, RequirementDetail> = {
   'REQ-0012': {

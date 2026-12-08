@@ -1,6 +1,7 @@
 """Qdrant-backed knowledge base of chunked BA reference material."""
 from __future__ import annotations
 
+import atexit
 import threading
 import uuid
 from typing import Sequence
@@ -38,6 +39,17 @@ class QdrantLocked(RuntimeError):
 
 _EMBEDDED: dict[str, QdrantClient] = {}
 _EMBEDDED_LOCK = threading.Lock()
+
+
+@atexit.register
+def _close_embedded() -> None:
+    """Close the embedded store while Python is still fully alive (flushes it and releases the folder lock)."""
+    for client in _EMBEDDED.values():
+        try:
+            client.close()
+        except Exception:
+            pass
+    _EMBEDDED.clear()
 
 
 def make_client(url: str | None = None) -> QdrantClient:

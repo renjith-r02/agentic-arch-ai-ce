@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const svc = vi.hoisted(() => ({ list: vi.fn(), deletionPreview: vi.fn(), remove: vi.fn() }));
 vi.mock('@/services/projectService', () => ({ projectService: svc }));
-const session = vi.hoisted(() => ({ setCurrentProject: vi.fn(), refreshProjects: vi.fn(), me: undefined as unknown }));
+const session = vi.hoisted(() => ({ setCurrentProject: vi.fn(), refreshProjects: vi.fn() }));
 vi.mock('@/app/SessionContext', () => ({ useSession: () => session }));
 
 import ProjectSelectorPage from './ProjectSelectorPage';
@@ -25,7 +25,6 @@ const openDialog = async (name = 'StyleSync Wardrobe') => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  session.me = undefined;
   svc.list.mockResolvedValue([project, other]);
   svc.deletionPreview.mockResolvedValue(preview());
 });
@@ -83,12 +82,9 @@ describe('Delete project', () => {
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();  // stays open so the user can retry
   });
 
-  it('only offers deletion to project admins when access is enforced', async () => {
-    session.me = { enforce: true, platformAdmin: false, projects: { stylesync: { admin: true }, aae: { admin: false } } };
+  it('offers deletion of every project to the local user', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'More actions for Agentic Architecture Evolution' }));
-    expect(screen.queryByRole('menuitem', { name: /Delete project/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'More actions for StyleSync Wardrobe' }));
     expect(screen.getByRole('menuitem', { name: /Delete project/ })).toBeInTheDocument();
   });
 });

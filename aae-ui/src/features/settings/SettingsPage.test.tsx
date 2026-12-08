@@ -3,8 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const svc = vi.hoisted(() => ({ get: vi.fn(), saveProvider: vi.fn(), testProvider: vi.fn(), saveDefault: vi.fn(), saveEmbedding: vi.fn(), saveAgentModel: vi.fn() }));
 vi.mock('@/services/settingsService', () => ({ settingsService: svc }));
-const session = vi.hoisted(() => ({ user: { id: 'u-alex', name: 'Alex Johnson', role: 'Platform Admin' } }));
-vi.mock('@/app/SessionContext', () => ({ useSession: () => session }));
 
 import SettingsPage from './SettingsPage';
 
@@ -26,16 +24,16 @@ const view = (over = {}) => ({
 });
 beforeEach(() => {
   vi.clearAllMocks();
-  session.user = { id: 'u-alex', name: 'Alex Johnson', role: 'Platform Admin' };
   svc.get.mockResolvedValue(view());
 });
 
 describe('Settings', () => {
-  it('is for Admins only', async () => {
-    session.user = { id: 'u-jamie', name: 'Jamie Lin', role: 'Engineer' };
+  it('opens for the local user with no sign-in and has no user management', async () => {
     render(<SettingsPage />);
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Only an Admin/);
-    expect(svc.get).not.toHaveBeenCalled();
+    expect(await screen.findByRole('group', { name: 'OpenAI' })).toBeInTheDocument();
+    expect(svc.get).toHaveBeenCalledWith();
+    expect(screen.queryByRole('tab', { name: /Users/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('shows each provider\'s key status without the key, and saves a new key and model', async () => {
@@ -49,7 +47,7 @@ describe('Settings', () => {
     fireEvent.change(within(openai).getByLabelText('API key'), { target: { value: 'sk-new-key' } });
     fireEvent.change(within(openai).getByLabelText('Inference model'), { target: { value: 'gpt-5-mini' } });
     fireEvent.click(within(openai).getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(svc.saveProvider).toHaveBeenCalledWith('u-alex', 'openai', { apiKey: 'sk-new-key', inferenceModel: 'gpt-5-mini' }));
+    await waitFor(() => expect(svc.saveProvider).toHaveBeenCalledWith('openai', { apiKey: 'sk-new-key', inferenceModel: 'gpt-5-mini' }));
     await waitFor(() => expect(within(screen.getByRole('group', { name: 'OpenAI' })).getByText('Key saved')).toBeInTheDocument());
     expect(within(screen.getByRole('group', { name: 'OpenAI' })).getByLabelText('API key')).toHaveValue('');
   });
@@ -62,12 +60,12 @@ describe('Settings', () => {
     fireEvent.click(within(g).getByRole('button', { name: 'Test key' }));
     expect(await within(g).findByText('AuthenticationError: bad key')).toHaveClass('bad');
     fireEvent.click(within(g).getByRole('button', { name: 'Remove key' }));
-    await waitFor(() => expect(svc.saveProvider).toHaveBeenCalledWith('u-alex', 'gemini', { clearKey: true }));
+    await waitFor(() => expect(svc.saveProvider).toHaveBeenCalledWith('gemini', { clearKey: true }));
   });
 
   it('maps agents to models: Gemini for requirements analysis, Claude for repository analysis', async () => {
     let current = view();
-    svc.saveAgentModel.mockImplementation((_u: string, role: string, p: string, m: string) => {
+    svc.saveAgentModel.mockImplementation((role: string, p: string, m: string) => {
       current = { ...current, assignments: current.assignments.map((a) => (a.role === role ? { ...a, provider: p, model: m } : a)) } as typeof current;
       return Promise.resolve(current);
     });
@@ -78,10 +76,10 @@ describe('Settings', () => {
     fireEvent.change(screen.getByLabelText('Requirements Analyst Agent provider'), { target: { value: 'gemini' } });
     fireEvent.change(screen.getByLabelText('Requirements Analyst Agent model'), { target: { value: 'gemini-2.5-flash' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Requirements Analyst Agent' }));
-    await waitFor(() => expect(svc.saveAgentModel).toHaveBeenCalledWith('u-alex', 'requirements-analyst', 'gemini', 'gemini-2.5-flash'));
+    await waitFor(() => expect(svc.saveAgentModel).toHaveBeenCalledWith('requirements-analyst', 'gemini', 'gemini-2.5-flash'));
     fireEvent.change(screen.getByLabelText('Impact Analysis Agent provider'), { target: { value: 'anthropic' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Impact Analysis Agent' }));
-    await waitFor(() => expect(svc.saveAgentModel).toHaveBeenCalledWith('u-alex', 'impact-analyst', 'anthropic', undefined));
+    await waitFor(() => expect(svc.saveAgentModel).toHaveBeenCalledWith('impact-analyst', 'anthropic', undefined));
     expect(await screen.findByDisplayValue('gemini-2.5-flash')).toBeInTheDocument();
   });
 
@@ -93,8 +91,8 @@ describe('Settings', () => {
     fireEvent.change(screen.getByLabelText('Model'), { target: { value: 'BAAI/bge-small-en-v1.5' } });
     expect(screen.getByRole('status')).toHaveTextContent(/must be rebuilt/);
     fireEvent.click(screen.getByRole('button', { name: 'Save embedding model' }));
-    await waitFor(() => expect(svc.saveEmbedding).toHaveBeenCalledWith('u-alex', { provider: 'local', model: 'BAAI/bge-small-en-v1.5', dim: 384 }));
-    expect(await screen.findByRole('status')).toHaveTextContent(/after the API restarts/);
+    await waitFor(() => expect(svc.saveEmbedding).toHaveBeenCalledWith({ provider: 'local', model: 'BAAI/bge-small-en-v1.5', dim: 384 }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/after AAE restarts/);
   });
 
   it('shows a save error from the server', async () => {

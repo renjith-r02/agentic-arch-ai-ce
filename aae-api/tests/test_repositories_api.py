@@ -720,7 +720,7 @@ def test_a_project_chooses_its_coding_agents(client):
 
 def test_the_setup_files_come_from_the_api_for_a_project_and_a_repository(client, repo):
     base = "/api/projects/stylesync"
-    plain = client.get(f"{base}/agent-setup", params={"client": "claude", "mcpDir": "/opt/aae/aae-mcp"}).json()
+    plain = client.get(f"{base}/agent-setup", params={"client": "claude", "transport": "stdio", "mcpDir": "/opt/aae/aae-mcp"}).json()
     assert plain["client"] == "claude" and plain["agent"] == "Claude" and [f["path"] for f in plain["files"]] == ["CLAUDE.md", ".mcp.json"]
     assert 'project_id="stylesync"' in plain["files"][0]["content"] and "/opt/aae/aae-mcp" in plain["files"][1]["content"]
     assert "## This repository" not in plain["files"][0]["content"]

@@ -83,12 +83,12 @@ describe('Agents a project supports', () => {
   });
 
   it('shows why the choice could not be saved', async () => {
-    svc.setForProject.mockRejectedValue(new Error('Only a project admin can change the project itself'));
+    svc.setForProject.mockRejectedValue(new Error('database is locked'));
     render(<CodingAgentsTab />);
     const list = await screen.findByRole('list', { name: 'Supported coding agents' });
     fireEvent.click(within(list).getByLabelText(/GitHub Copilot/));
     fireEvent.click(screen.getByRole('button', { name: 'Save choice' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Only a project admin');
+    expect(await screen.findByRole('alert')).toHaveTextContent('database is locked');
   });
 });
 
@@ -98,6 +98,7 @@ describe('Setting a repository up', () => {
     const form = await screen.findByRole('form', { name: 'Generate setup files' });
     await within(form).findByRole('option', { name: 'shop-app' });
     fireEvent.change(within(form).getByLabelText('Repository'), { target: { value: 'aae-shop' } });
+    fireEvent.change(within(form).getByLabelText('MCP server'), { target: { value: 'stdio' } });
     fireEvent.change(within(form).getByLabelText('aae-mcp directory'), { target: { value: '/opt/aae/aae-mcp' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Generate files' }));
     await waitFor(() => expect(svc.setup).toHaveBeenCalledWith('aae', { client: 'claude', transport: 'stdio', repositoryId: 'aae-shop', mcpUrl: undefined, mcpDir: '/opt/aae/aae-mcp' }));

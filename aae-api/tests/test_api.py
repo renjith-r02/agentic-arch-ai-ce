@@ -112,3 +112,9 @@ def test_internal_and_external_ids_and_add_one_requirement(client):
     assert client.post("/api/projects/ghost/requirements", json={"title": "t"}).status_code == 404
     only_title = wait_job(client, client.post("/api/projects/stylesync/requirements", json={"title": "No external id"}).json()["id"])
     assert only_title["status"] == "succeeded"
+
+
+def test_knowledge_is_ingested_through_the_running_server(client):
+    r = client.post("/api/knowledge/ingest", json={"recreate": True})
+    assert r.status_code == 200 and r.json()["indexed"] == 87 and r.json()["total"] == 87 and r.json()["collection"]
+    assert client.get("/api/health").json()["knowledgeChunks"] == 87

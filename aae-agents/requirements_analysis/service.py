@@ -223,7 +223,7 @@ class AnalysisService:
         """Choose the coding agents a project supports (None = every enabled coding agent again)."""
         return self.coding_agents.set_supported(project_id, agent_ids, by)
 
-    def agent_setup(self, project_id: str, client: str, *, repository_id: str | None = None, transport: str = "stdio", mcp_url: str | None = None,
+    def agent_setup(self, project_id: str, client: str, *, repository_id: str | None = None, transport: str = "http", mcp_url: str | None = None,
                     mcp_dir: str | None = None) -> dict:
         """The files a developer copies into a repository (instruction file + MCP configuration) so a coding tool works with AAE on this project."""
         return self.coding_agents.setup_files(project_id, client, repository_id=repository_id, transport=transport, mcp_url=mcp_url, mcp_dir=mcp_dir)

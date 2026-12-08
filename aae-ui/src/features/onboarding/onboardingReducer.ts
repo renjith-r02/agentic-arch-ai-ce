@@ -21,7 +21,7 @@ export const newRepositoryDraft = (location = ''): RepositoryDraft => ({ key: `r
 export const initialData: OnboardingData = {
   name: '',
   description: '',
-  ownerId: 'u-alex',
+  ownerId: 'u-local',
   techStack: ['Spring Boot', 'React', 'PostgreSQL'],
   repositories: [],
   validateAccess: true,

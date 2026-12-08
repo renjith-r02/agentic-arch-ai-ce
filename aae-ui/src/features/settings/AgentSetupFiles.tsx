@@ -15,7 +15,7 @@ export function AgentSetupFiles({ projectId, clients }: AgentSetupFilesProps) {
   const repositories = useAsync(() => repositoryService.list(projectId), [projectId]);
   const [client, setClient] = useState<CodingClient>('claude');
   const [repositoryId, setRepositoryId] = useState('');
-  const [transport, setTransport] = useState<SetupRequest['transport']>('stdio');
+  const [transport, setTransport] = useState<SetupRequest['transport']>('http');
   const [mcpUrl, setMcpUrl] = useState('');
   const [mcpDir, setMcpDir] = useState('');
   const [setup, setSetup] = useState<AgentSetup>();
@@ -54,12 +54,12 @@ export function AgentSetupFiles({ projectId, clients }: AgentSetupFilesProps) {
         <label>
           MCP server
           <select value={transport} onChange={(e) => setTransport(e.target.value as SetupRequest['transport'])}>
-            <option value="stdio">Started by the tool (stdio)</option>
-            <option value="http">Running server (HTTP)</option>
+            <option value="http">AAE server started with aae start (HTTP)</option>
+            <option value="stdio">Started by the tool (stdio, source checkout, AAE stopped)</option>
           </select>
         </label>
         {transport === 'http' ? (
-          <label>URL<input value={mcpUrl} placeholder="http://127.0.0.1:8001/mcp" onChange={(e) => setMcpUrl(e.target.value)} /></label>
+          <label>URL<input value={mcpUrl} placeholder="http://127.0.0.1:8100/mcp" onChange={(e) => setMcpUrl(e.target.value)} /></label>
         ) : (
           <label>aae-mcp directory<input value={mcpDir} placeholder="this installation's" onChange={(e) => setMcpDir(e.target.value)} /></label>
         )}

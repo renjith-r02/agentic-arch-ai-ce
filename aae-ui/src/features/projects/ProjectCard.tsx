@@ -11,7 +11,7 @@ const statusTone: Record<Project['status'], Tone> = { Active: 'green', Maintenan
 interface ProjectCardProps {
   project: Project;
   onSelect: (project: Project) => void;
-  /** Offer "Delete project" in the actions menu (project admins). */
+  /** Offer "Delete project" in the actions menu. */
   onDelete?: (project: Project) => void;
 }
 
