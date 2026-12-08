@@ -1,61 +1,156 @@
-# AAE — Agentic Architecture Evolution
+# AAE: Agentic Architecture Evolution (local edition)
 
-| Layer | Folder | What it is |
+AAE analyses and prioritises your requirements, keeps your organisation's standards, scans your repositories into a code graph to find the impact of a change, and
+turns all of it into implementation briefs and tickets that coding agents (Claude Code, GitHub Copilot ...) work on through MCP.
+
+This edition runs **entirely on your machine with just Python**: no Docker, no database server, no login.
+
+| What | How it runs locally | Where the data lives |
 |---|---|---|
-| Agents | `aae-agents` | Requirements-analysis agent, RAG knowledge base (Qdrant), project registry (PostgreSQL), shared `AnalysisService` |
-| API | `aae-api` | FastAPI HTTP layer over the service: projects, async analyses, prioritised requirements, human overrides |
-| MCP | `aae-mcp` | MCP server exposing the same service as tools for AI assistants |
-| UI | `aae-ui` | React app (projects, requirements backlog, **Analyze requirements**, **Standards** by category / technology) |
+| Web UI, HTTP API, MCP server | One process started by `aae start`, on http://127.0.0.1:8100 | |
+| Project data (projects, requirements, tickets, standards, settings) | SQLite | `~/.aae/data/aae.db` |
+| Vectors (knowledge base, requirements, code index) | Embedded Qdrant (a folder, no server) | `~/.aae/qdrant/` |
+| Code graph | Embedded FalkorDB server started by `aae start` (port 6379) | `~/.aae/falkordb/` |
+| Embeddings | Local model (`jina-embeddings-v2-small-en`), no API cost | model cache |
+| Your API keys and settings | `.env` file | `~/.aae/.env` |
 
-## Run everything
+## Run AAE locally
+
+### 1. Prerequisites
+- **Python 3.13 or newer** (`python3 --version`).
+- **macOS or Linux.** On Windows use WSL (the embedded FalkorDB has no Windows build).
+- **Node.js 20+**, only to build the web UI once while installing from source (`node --version`).
+- **An LLM API key** (Anthropic or Google Gemini) to analyse requirements. You can add it later in the UI.
+- Optional, only to scan repositories into the code graph: [CodeGraphContext](https://pypi.org/project/codegraphcontext/) (`uv tool install codegraphcontext` or `pipx install codegraphcontext`).
+
+### 2. Install
 ```bash
-docker start qdrant-local || docker run -d --name qdrant-local -p 6333:6333 -v "$PWD/aae-agents/qdrant_storage:/qdrant/storage" qdrant/qdrant
-# PostgreSQL holds the project data: set RA_DATABASE_URL in aae-agents/.env (see "PostgreSQL" below)
-cd aae-agents && uv sync && uv run ra ingest --recreate          # once: chunk PDFs -> local embeddings -> Qdrant
-# put ANTHROPIC_API_KEY and/or GEMINI_API_KEY in aae-agents/.env
-cd ../aae-api && uv sync && uv run uvicorn aae_api.main:app --port 8100      # API  (docs: /docs)
-cd ../aae-ui  && npm install && npm run dev                                  # UI   http://localhost:5173 (proxies /api -> :8100)
-cd ../aae-mcp && uv sync && uv run aae-mcp                                   # MCP  (stdio)
+git clone https://github.com/renjith-r02/agentic-arch-ai-ce.git
+cd agentic-arch-ai-ce
+python3.13 -m venv .venv && source .venv/bin/activate
+pip install .            # installs the `aae` command; builds the web UI once (npm)
 ```
-Tests: `uv run pytest` in `aae-agents`, `aae-api`, `aae-mcp`; `npm test` in `aae-ui`.
+With [uv](https://docs.astral.sh/uv/) you can instead install `aae` as a global command: `uv tool install .`
 
-## Ingesting the requirements-analysis reference PDFs
-The six business-analysis PDFs in `aae-agents/docs/requirement-analysis/` (effort/impact matrix, BABOK v2.0, IBM *Get It Right*, IIBA standards, MoSCoW, *Prioritizing
-Requirements*) form the knowledge base the analysis agent retrieves from (Qdrant collection `ra_knowledge`, 87 chunks). Ingest them once, and again after changing the
-embedding model:
+> AAE is not on PyPI yet. Do **not** run `pip install aae`: that name belongs to an unrelated project.
 
-1. **Start Qdrant** (default `http://localhost:6333`, override with `RA_QDRANT_URL`): `docker run -p 6333:6333 qdrant/qdrant` (or the `docker start qdrant-local` line above).
-2. **Install:** `cd aae-agents && uv sync`.
-3. **Optional preview** (no embeddings, no Qdrant; writes `data/chunks.json` for review): `uv run ra chunks` (`--source <name>` limits it to one PDF).
-4. **Ingest:** `uv run ra ingest --recreate`. Each PDF is parsed into sections, split into token-sized chunks (small sections merged, parent sections get an overview chunk),
-   tagged with metadata (source, operation, priority for the agent), embedded locally with `jinaai/jina-embeddings-v2-small-en` (512 dimensions, no API cost; the model downloads on the
-   first run) and stored in `ra_knowledge`. `--recreate` drops and rebuilds the collection; leave it off to add to the existing one. If you changed the embedding model in
-   Settings, a collection with a different vector size is refused until you recreate it.
-5. **Check:** `uv run ra search "how to prioritise requirements" --op <operation> --limit 5` prints score, source and section of the best chunks; `ingest` prints the point count.
-6. **Use:** `uv run ra analyze requirements.txt`, the UI *Analyze document* page or the API. `ra analyze` stops with "knowledge base is empty - run `ra ingest` first" if step 4 was skipped.
-
-Ingestion is not generic: each PDF has its own section extractor registered in `requirements_analysis/ingestion/sources.py` (`ALL_SECTIONS`; the IBM PDF also needs the font
-decoder in `ibm_decoder.py`). To add a seventh PDF, write an extractor for it and register it; dropping a file into the folder is not enough. The UI's *Analyze document* upload analyses
-*your* requirements document and does not add it to this knowledge base.
-
-## PostgreSQL (all project data)
-Projects, repositories, standards, requirements' briefs, architecture views, tickets, users / groups / access and model settings live in **PostgreSQL**. (Vectors stay in Qdrant, the code graph in FalkorDB.)
+### 3. Set up, load the knowledge base, start
 ```bash
-docker run -d --name postgres -p 5432:5432 -e POSTGRES_PASSWORD=<admin password> postgres:16          # or use the Postgres you already run locally
-docker exec postgres psql -U postgres -c "CREATE ROLE aae LOGIN PASSWORD '<password>'" -c "CREATE DATABASE aae OWNER aae"
-# aae-agents/.env  (the API, MCP server and `ra` CLI all read it)
-RA_DATABASE_URL=postgresql://aae:<password>@localhost:5432/aae                      # or .../postgres?schema=aae to keep the tables in their own schema
-cd aae-agents && uv run ra migrate-sqlite-to-postgres                                  # once: copy the existing SQLite data
+aae init                 # creates ~/.aae/.env and asks for your Anthropic or Gemini API key (Enter skips)
+aae ingest               # loads the business-analysis knowledge base (once; downloads the embedding model, ~130 MB)
+aae start --open         # starts FalkorDB and the AAE server, opens http://127.0.0.1:8100
 ```
-- The tables are created on first start. `?schema=<name>` in the URL puts them in that schema (created if missing; the role needs `CREATE` on the database only when it does not exist yet).
-  The `citext` extension is used for case-insensitive unique names (installed once; it is a trusted extension, or run `CREATE EXTENSION citext` as a superuser).
-- **Migration:** `ra migrate-sqlite-to-postgres [--sqlite data/aae.db] [--url …] [--force]` copies every table in dependency order, advances the id sequences, verifies the row counts and records a
-  marker so a second run is refused (it would overwrite newer PostgreSQL data) unless `--force`. The SQLite file is never modified: keep it as a backup, and stop the API during the migration so nothing is written to it.
-- Without `RA_DATABASE_URL` the stores fall back to the SQLite file `RA_DB_PATH` (default `aae-agents/data/aae.db`), which is also what the unit tests use (`:memory:`).
-- The encryption key for saved API keys (`aae-agents/data/aae.key`) stays on the server's disk, not in the database: back it up with the database or the saved keys cannot be decrypted.
-- **Tests against PostgreSQL:** the whole suite can run on PostgreSQL: `RA_TEST_ON_POSTGRES=1 RA_TEST_DATABASE_URL=postgresql://aae:<password>@localhost:5432/aae_test uv run pytest` (each store gets its own throw-away schema,
-  dropped afterwards; use a database you do not mind). With only `RA_TEST_DATABASE_URL` set, `tests/test_postgres.py` also runs its live checks.
-- One pooled connection set (max 10) is shared by all stores of a process. Back up with `pg_dump` as for any PostgreSQL database.
+`aae start` prints what is ready:
+```
+  ✓ FalkorDB started on port 6379
+  ✓ AAE server started
+  ✓ knowledge base: 87 chunks
+  ✓ LLM key: anthropic
+  ✓ CodeGraphContext: installed (only needed to scan repositories)
+
+  Web UI   http://127.0.0.1:8100/
+  API      http://127.0.0.1:8100/docs
+  MCP      http://127.0.0.1:8100/mcp
+```
+Two sample projects are created on first start. Onboard your own with **Onboard New Project**.
+
+### 4. Stop
+```bash
+aae stop                 # stops the server and FalkorDB; your data stays in ~/.aae
+```
+
+### All commands
+| Command | What it does |
+|---|---|
+| `aae init` | Create `~/.aae/.env` (API keys, settings). `--yes` skips the questions, `--force` recreates the file. |
+| `aae ingest` | Load the knowledge base into Qdrant. `--recreate` reloads it from scratch. Works whether AAE is running or not. |
+| `aae start` | Start FalkorDB and the AAE server in the background. `--open` opens the browser, `--foreground` runs the server in this terminal (Ctrl+C stops it). |
+| `aae stop` | Stop both. |
+| `aae restart` | Stop and start again (after editing `~/.aae/.env` or changing the embedding model). |
+| `aae status` | What is running, and whether the knowledge base, an LLM key and CodeGraphContext are available. |
+| `aae logs [server\|falkordb] [-f]` | Show (or follow) a log from `~/.aae/logs/`. |
+| `aae open` | Open the web UI. |
+| `aae doctor` | Check the installation (Python, folders, key, UI, FalkorDB, CodeGraphContext). |
+| `aae mcp` | Show how to connect Claude Code or another MCP client. |
+| `aae ra …` | Requirements analysis from the command line: `analyze <file>`, `runs`, `list`, `adjust`, `export`, `search`, `purge-legacy`. Run these while AAE is stopped (see below). |
+
+## Configuration
+Settings are read from `~/.aae/.env` (`aae init` writes a commented template); real environment variables win.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | | LLM keys. Keys saved in the UI (**Settings → Models & keys**) win over these. |
+| `RA_LLM_PROVIDER` | `auto` | `auto` (whichever key is set, Anthropic first), `anthropic` or `gemini`. |
+| `RA_USER_NAME` / `RA_USER_EMAIL` | your `git config` name and email | How you appear in the UI and in the audit trail. |
+| `RA_DB_PATH` | `~/.aae/data/aae.db` | The SQLite database. |
+| `RA_QDRANT_PATH` | `~/.aae/qdrant` | The embedded Qdrant store. |
+| `RA_QDRANT_URL` | (unset) | Use a Qdrant server instead of the embedded store, e.g. `http://localhost:6333`. |
+| `RA_FALKORDB_PORT` | `6379` | Port of the embedded FalkorDB. If a FalkorDB already answers there, `aae start` uses it. |
+| `RA_CGC_COMMAND` | `cgc` | The CodeGraphContext executable. |
+| `AAE_PORT` / `AAE_HOST` | `8100` / `127.0.0.1` | Where the UI, API and MCP are served (environment variables, e.g. `AAE_PORT=8200 aae start`). |
+| `AAE_HOME` | `~/.aae` | Where everything is stored (environment variable). |
+| `AAE_AUTO_SYNC` | `1` | `0` turns off rescanning repositories whose git state changed. |
+
+## One user, no login
+AAE runs on your machine for **you**: there is one user (your git name), no sign-in and no user or access management. You may do everything in every project.
+The server listens on `127.0.0.1` only. Do not expose it on a network: anyone who can reach the port can use it with your API keys.
+
+## Connect a coding agent (MCP)
+While AAE is running, its MCP server is at `http://127.0.0.1:8100/mcp`. For Claude Code:
+```bash
+claude mcp add --transport http aae http://127.0.0.1:8100/mcp
+```
+or put `{"mcpServers": {"aae": {"type": "http", "url": "http://127.0.0.1:8100/mcp"}}}` in your project's `.mcp.json`.
+**Settings → Coding agents** generates the instruction file (`CLAUDE.md`, `AGENTS.md` …) and the MCP configuration for a project and repository. See *Implementing a whole requirement with a coding agent* below.
+
+## The knowledge base
+The analysis agent retrieves from 87 chunks of six business-analysis references (an effort/impact matrix, BABOK v2.0, IBM *Get It Right*, the IIBA standard, MoSCoW, Wiegers'
+*Prioritizing Requirements*). They ship as one Markdown file, `aae-agents/requirements_analysis/knowledge/ra_knowledge_base.md`, with each chunk's metadata in a `<!-- chunk {...} -->` marker.
+`aae ingest` embeds it locally into the Qdrant collection `ra_knowledge`. To change what the agent knows, edit the text of a chunk (keep the marker lines) and run `aae ingest --recreate`.
+Check retrieval with `aae ra search "how to prioritise requirements"` (AAE stopped).
+
+## Troubleshooting
+| Problem | Fix |
+|---|---|
+| `port 8100 is already in use` | Stop what uses it, or `AAE_PORT=8200 aae start`. |
+| `port 6379 is in use by something that is not FalkorDB` | Set `RA_FALKORDB_PORT=6390` in `~/.aae/.env`. |
+| `The local Qdrant store … is in use by another process` | The embedded store can be opened by one process. `aae ra …` commands need AAE stopped (`aae stop`); `aae ingest` goes through the running server by itself. |
+| `knowledge base is empty - run aae ingest first` | `aae ingest`. |
+| The UI says it cannot reach AAE | `aae status`; then `aae logs`. |
+| The web UI is not built (source checkout) | `cd aae-ui && npm install && npm run build`, then `aae restart`. |
+| Repository scans fail with "cgc is not installed" | `uv tool install codegraphcontext`. |
+| Start from scratch | `aae stop && rm -rf ~/.aae` (deletes all AAE data and saved keys), then `aae init`. |
+
+## Developing AAE
+| Folder | What it is |
+|---|---|
+| `aae` | The `aae` command: process management (`runtime.py`), the single server that combines API, MCP and UI (`server.py`) |
+| `aae-agents` | `requirements_analysis`: analysis agents, stores (SQLite, Qdrant, FalkorDB), the shared `AnalysisService`, the knowledge base |
+| `aae-api` | `aae_api`: FastAPI HTTP layer over the service |
+| `aae-mcp` | `aae_mcp`: MCP tools over the same service |
+| `aae-ui` | React app (Vite) |
+
+The root `pyproject.toml` packages all of it as one distribution with the `aae` command; `hatch_build.py` builds the UI into it.
+```bash
+pip install -e .                                   # editable install (the UI is served from aae-ui/dist)
+cd aae-ui && npm install && npm run build && cd ..
+aae start --foreground                             # API + MCP + UI on :8100
+cd aae-ui && npm run dev                           # optional: UI with hot reload on http://localhost:5173 (proxies /api to :8100)
+```
+- **Tests:** `uv run pytest` in `aae-agents`, `aae-api` and `aae-mcp` (in-memory stores, no LLM calls, nothing to start); `npm test` and `npm run lint` in `aae-ui`.
+- **Build a wheel to share:** `uv build --wheel` (or `pip wheel . --no-deps`) produces `dist/aae-0.1.0-py3-none-any.whl` with the UI inside; anyone can `pip install` that file with no Node.js.
+- AAE's API is documented at http://127.0.0.1:8100/docs while it runs.
+
+## Uninstall
+```bash
+aae stop
+pip uninstall aae          # or: uv tool uninstall aae
+rm -rf ~/.aae              # all AAE data, logs and saved API keys
+```
+
+---
+
+# Features
 
 ## Overview
 The **Overview** page is the portfolio dashboard: totals (projects by status, knowledge repositories, graph nodes and code-index chunks, requirements by
@@ -89,17 +184,16 @@ a person (or a coding agent through MCP) moves them, any status to any other, an
   on an In Review / Approved requirement -> *In Progress*) and offers a one-click button, but **a status is never changed automatically**.
 - **No roll-up:** a requirement has its own status; it has one to many tasks (the Task tickets) and there are no sub-requirements.
 - **Everywhere else:** exports (Markdown / CSV) have a status column, the summary has `byStatus`, and the agent context document starts with `Status: …`.
-- **Access:** changing a status needs *write* access to Requirements; viewing needs *read*.
 API: `PATCH /api/projects/{id}/requirements/{id}/status` (`{status, note, by}`; the requirement comes back with `status`, `statusHistory`, `tasksDone`, `tasksTotal`, `suggestedStatus`), `GET …/requirements/summary` (`byStatus`);
 MCP: `set_requirement_status` (tell it when work starts and finishes), `list_prioritized_requirements(status=[…])`, `get_requirement` (status and history).
 
 
 ## Screenshots and images on requirements, and the full context for coding agents
 **Attach images to a requirement** on its page (*Screenshots & images*): choose files, drag and drop them, or paste a screenshot from the clipboard (Ctrl/Cmd+V anywhere on the page);
-add a caption (captions are part of the specification), open an image full size, delete it. PNG, JPEG, GIF and WebP, up to 10 MB each, 30 per requirement. Writing needs *write* access to the Requirements area, viewing needs *read*.
+add a caption (captions are part of the specification), open an image full size, delete it. PNG, JPEG, GIF and WebP, up to 10 MB each, 30 per requirement.
 - **Safe by construction:** every file is validated by decoding it (the file name and declared type are not trusted); SVG, PDF and other formats are refused (SVG can carry scripts); huge pixel counts are
-  refused; images are served inline with `X-Content-Type-Options: nosniff`, never as HTML. The same picture attached twice to one requirement is stored once. Images are stored in the database
-  (PostgreSQL / SQLite), so they are backed up, migrated and deleted with the project.
+  refused; images are served inline with `X-Content-Type-Options: nosniff`, never as HTML. The same picture attached twice to one requirement is stored once. Images are stored in the SQLite
+  database, so they are backed up and deleted with the project.
 - **For coding agents (MCP):** `get_requirement_context(project_id, requirement_id)` returns, in one call, a Markdown document with *everything needed to implement it*: the requirement
   (statement, acceptance criteria, **tasks and test cases with their ids**), the implementation brief (architect inputs, change plan, impact, diagrams, standards, current source of the code to change),
   existing code that matches by purpose, the tickets, and the list of attached images, **followed by the images themselves as image content** so the agent can see the mock-ups. Cost control: images are scaled so
@@ -136,11 +230,11 @@ A project owns repositories (local folders or git URLs). Onboarding a repository
 the projects database) into its root, then **scans** it: [CodeGraphContext](https://pypi.org/project/codegraphcontext/) parses the code
 (Python, JS/TS, Java/Kotlin, Go, …) and AAE's own scanners add Docker (Dockerfile/Compose), Unix (shell scripts, Makefiles), Spring Boot
 (Maven/Gradle, `application.yml`, components, REST endpoints), Python and npm manifests/endpoints. Everything lands in the project's own
-FalkorDB graph `aae_<project id>` (default `localhost:6379`). Scan again any time; removing a repository purges its graph data.
+FalkorDB graph `aae_<project id>` (the embedded FalkorDB that `aae start` runs on port 6379). Scan again any time; removing a repository purges its graph data.
 
-Prerequisites: FalkorDB running locally (`docker run -p 6379:6379 -p 3000:3000 falkordb/falkordb`) and `uv tool install codegraphcontext`
+Prerequisites: AAE running (`aae start` also starts FalkorDB) and `uv tool install codegraphcontext`
 (kept as an isolated tool; AAE runs it as a subprocess). Settings: `RA_FALKORDB_HOST/PORT/PASSWORD`, `RA_FALKORDB_GRAPH_PREFIX`, `RA_CGC_COMMAND`.
-Each repository also has a description, visibility, ingestion settings (index Markdown, include subdirectories — applied via a temporary `.cgcignore` — and **auto-sync**: the API rescans when the git HEAD or working tree changes, every `AAE_AUTO_SYNC_SECONDS`=60, disable with `AAE_AUTO_SYNC=0`), a **knowledge readiness** score, and two outputs: *Generate Knowledge Graph* (scan) and *Generate Markdown* (docs built from the graph, saved under `~/.aae/docs/<project>/`).
+Each repository also has a description, visibility, ingestion settings (index Markdown, include subdirectories — applied via a temporary `.cgcignore` — and **auto-sync**: AAE rescans when the git HEAD or working tree changes, every `AAE_AUTO_SYNC_SECONDS`=60, disable with `AAE_AUTO_SYNC=0`), a **knowledge readiness** score, and two outputs: *Generate Knowledge Graph* (scan) and *Generate Markdown* (docs built from the graph, saved under `~/.aae/docs/<project>/`).
 UI: **Repositories** page, and step 2 of the onboarding wizard (several repositories, stack detection, scan now/later).
 
 ## Impact analysis (Qdrant + FalkorDB)
@@ -163,34 +257,33 @@ assumptions, open questions and an effort estimate; downloadable as Markdown, wi
 
 For a requirement **already in the backlog**, the requirement screen (`/requirements/:id`) has a **Change plan** card: *Analyze* runs the same analysis (the requirement's own decomposition is included and it is not compared with itself), **saves the plan against the project** (stored with the run, one per requirement; *Re-analyze* replaces it, *Delete* removes it) and offers Markdown download/copy. API: `GET|POST|DELETE /api/projects/{id}/requirements/{ref}/plan`; MCP: `get_requirement_change_plan`.
 
-## Settings: models, keys and agents (Admin)
-**Settings** (left navigation, Admins only) manages the LLMs:
-- **Providers:** Claude (Anthropic), Gemini and OpenAI. An Admin saves each API key (encrypted at rest with a Fernet key in `aae-agents/data/aae.key`, mode 0600;
+## Settings: models, keys and agents
+**Settings** (left navigation) manages the LLMs:
+- **Providers:** Claude (Anthropic), Gemini and OpenAI. Save each API key (encrypted at rest with a Fernet key in `~/.aae/data/aae.key`, mode 0600;
   keys are never returned by the API, only a `…1234` hint) and picks the provider's **inference model** (free text, with suggestions). *Test key* makes a tiny
-  call. A key saved here wins over `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY` in `.env`, which remain the fallback.
+  call. A key saved here wins over `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` / `OPENAI_API_KEY` in `~/.aae/.env`, which remain the fallback.
 - **Default model:** for every agent without its own mapping (*Automatic* = first provider with a key: Claude, Gemini, OpenAI).
 - **Agent models:** map an agent to a provider/model, e.g. **Gemini for the Requirements Analyst Agent** (requirements analysis, decomposition, prioritisation)
   and **Claude for the Impact Analysis Agent** (repository analysis: impact and change plan). The Architecture Agent can have its own model for the diagrams
   (otherwise they share the change-plan model). An explicit provider/model on an API call still wins over the mapping.
-- **Embedding model:** local fastembed models (offline) or OpenAI / Gemini embeddings (vector size selectable). It applies after the API restarts, and because
+- **Embedding model:** local fastembed models (offline) or OpenAI / Gemini embeddings (vector size selectable). It applies after `aae restart`, and because
   vectors of different models are not comparable, a Qdrant collection holding a different vector size is refused with a clear message until you re-index
   (delete the collection and re-run the analysis / repository scans).
-There is no login yet: the UI sends the signed-in user's id in `X-AAE-User` and the API serves only users whose role is an Admin (`/api/settings/*`). Put real
-authentication in front of it before exposing the API beyond a trusted network, and keep `aae-agents/data/` (database and key file) out of version control.
+There is no login (see *One user, no login*). Keep `~/.aae` private: it holds the database and the key file that decrypts the saved API keys.
 
-## Coding agents (Settings → Coding agents, Admin)
+## Coding agents (Settings → Coding agents)
 
 Coding agents (Claude, GitHub Copilot, Antigravity ... ) are agents that write code in a developer's repository and work AAE tickets through the MCP
-server. They are assignable like users. In **Settings → Coding agents** an admin:
+server. They are assignable like you. In **Settings → Coding agents** you:
 
-- **adds a coding agent** (name + the tool it is: `claude`, `copilot`, `antigravity` or `other`) and can disable it (`/api/settings/coding-agents`);
-- **chooses per project** which coding agents the project supports (project admins only; until a project chooses, every enabled coding agent counts):
+- **add a coding agent** (name + the tool it is: `claude`, `copilot`, `antigravity` or `other`) and can disable it (`/api/settings/coding-agents`);
+- **choose per project** which coding agents the project supports (until a project chooses, every enabled coding agent counts):
   `GET/PUT /api/projects/{id}/coding-agents`;
-- **generates the setup files** to copy into a repository so the tool connects to the AAE MCP server and works the project:
-  `GET /api/projects/{id}/agent-setup?client=claude&repositoryId=...&transport=stdio|http&mcpUrl=...&mcpDir=...` returns the instruction file
+- **generate the setup files** to copy into a repository so the tool connects to the AAE MCP server and works the project:
+  `GET /api/projects/{id}/agent-setup?client=claude&repositoryId=...&transport=http|stdio&mcpUrl=...&mcpDir=...` returns the instruction file
   (`CLAUDE.md`, `AGENTS.md` or `.github/copilot-instructions.md`: the project id, id prefixes, the repository, how to work a ticket, what never to do
-  without being asked) and the MCP configuration (`.mcp.json`, `.vscode/mcp.json` ...), either starting `aae-mcp` over stdio or pointing to a running
-  server (`uv run aae-mcp --transport streamable-http --port 8001`). Antigravity's and other tools' MCP files are a generic entry to paste into the
+  without being asked) and the MCP configuration (`.mcp.json`, `.vscode/mcp.json` ...). By default it points to the running AAE server
+  (`http://127.0.0.1:8100/mcp`); *stdio* (the tool starts `aae-mcp` from a source checkout) works only while `aae start` is not running. Antigravity's and other tools' MCP files are a generic entry to paste into the
   tool's MCP settings; check the tool's documentation if its key names differ.
 
 ## Implementing a whole requirement with a coding agent
@@ -206,21 +299,6 @@ MCP `assign_requirement`). A coding agent assigned a requirement works **all of 
   requirement to `Implemented`.
 
 The generated agent files (Settings → Coding agents) and this repository's `CLAUDE.md` describe the same workflow.
-
-## Users, groups and project access (Settings → Users & access)
-- **Platform admins** manage Settings (models, keys, users, groups, access) and have full access to every project.
-- **Project admins** manage the members of one *or many* projects (an admin of a project has full access there). They see only *Users & access*, limited to their projects.
-- **Members** get, per project, **No access / Read only / Read & write** on four areas: *Tickets*, *Requirements analysis*, *Repository analysis* (repositories, scans,
-  impact and change plan) and *Architecture & briefs* (diagrams, architect inputs, briefs, combined views). Presets: **Project admin**, **Contributor** (write all),
-  **Viewer** (read all) or **Custom** (per area). Access can be given to a user or to a **group**; a user gets the highest level of their own and their groups' grants.
-- Users (name, email, title, platform admin, active) and groups are created in Settings; the seeded directory users are imported on first start. There is always at least one active platform admin.
-- **Enforcement is a switch (off by default).** Off: everyone can do everything (permissions are only informational). On: the API refuses a request with 401 (no / unknown user)
-  or 403 (not enough access), the project list shows only the projects you can open, and the UI disables the actions you cannot perform. `GET /api/me` returns the caller's access.
-- **There is no login yet.** The caller is the user selected in the top bar, sent as the `X-AAE-User` header, so enforcement is a guard rail, not a security boundary: add real authentication
-  before exposing the API. The MCP server is not covered by these checks (it acts as a trusted service), and org-wide Standards, the portfolio *Overview* (platform admins only when enforced) and
-  the agents list are outside the per-project areas.
-API: `GET /api/me`, `GET /api/settings/access`, `POST|PATCH …/access/users`, `POST|PATCH|DELETE …/access/groups`, `PUT …/access/groups/{id}/members`,
-`PUT|DELETE …/access/projects/{id}/members`, `PUT …/access/enforce`.
 
 ## Tickets (AAE ticketing)
 The **Tickets** page (it replaces *Knowledge Bases* in the left navigation) is the project's work-tracking board, following the *AAE Ticketing System*
@@ -246,7 +324,7 @@ shows who did what. API: `GET|POST /api/agents`, `PATCH /api/agents/{id}`; MCP: 
 API: `GET|POST /api/projects/{id}/tickets`, `GET …/tickets/meta`, `POST …/tickets/suggest`, `GET|PATCH|DELETE …/tickets/{key}`, `POST …/tickets/{key}/transition|comments|links`,
 `DELETE …/tickets/{key}/links/{other}`; MCP: `list_tickets`, `get_ticket`, `create_ticket`, `update_ticket`.
 Not in this first version (spec items for later): custom workflows/validators, JQL and saved filters, dashboards, the governance approval gates, Git/PR sync,
-automation rules, RBAC and attachments.
+automation rules and attachments.
 
 ## Architecture diagrams (Mermaid)
 Every analysis of a requirement (the *Analyze* button of the Change plan on `/requirements/:id`) is followed by **architecture diagrams**: a component
@@ -269,14 +347,14 @@ The **Architecture** page can merge the diagrams of the whole project, or of the
 (*Combine all* / *Combine selected*). Component diagrams are merged deterministically (a component with the same name becomes one node, edges are
 unioned, groups and the new / modified / existing colours are kept; a modified component wins over a new one) and ER diagrams by entity; sequence
 diagrams describe a single flow and are not combined. *Consolidate with the LLM* adds a layered version, accepted only if it is valid Mermaid and
-keeps most components, otherwise the merged diagram stands. Views are saved per project (PostgreSQL table `architecture_views`; combining under an existing
+keeps most components, otherwise the merged diagram stands. Views are saved per project (SQLite table `architecture_views`; combining under an existing
 name updates it) and flagged **out of date** when a source requirement's diagrams are regenerated (*Re-combine*).
 API: `POST /api/projects/{id}/architecture/combine` (job; `result` is the view), `GET …/architecture/views[/{viewId}]`, `DELETE …/architecture/views/{viewId}`;
 MCP: `combine_requirement_diagrams`, `get_project_architecture`.
 
 ## Implementation brief (input for code generation)
 Everything generated for a requirement is packaged into one **implementation brief** and saved against the project and the requirement
-(PostgreSQL, versioned, immutable history): the requirement with its tasks and acceptance criteria, the **binding architect
+(SQLite, versioned, immutable history): the requirement with its tasks and acceptance criteria, the **binding architect
 inputs**, the change plan (files / symbols to modify or create, API / data / config / test changes, order), the impact analysis, the Mermaid
 architecture diagrams, the applicable **standards** (rules of the repositories' stack standards + security / architecture / testing) and the
 **current source** of the code to change (from the FalkorDB graph). A new version is saved automatically after every analysis and manually with
@@ -286,8 +364,8 @@ copy it from the requirement screen (*Implementation brief* card), fetch it from
 agent read it through the MCP tool `get_implementation_brief` (`format=prompt|markdown|json`).
 
 ## Standards
-Security, Coding (per technology: Python, Spring Boot, Java, Unix, plus any you add), Architecture and Testing standards live in PostgreSQL
-(`aae-agents/data/aae.db`, seeded on first start). Each standard has versions (published, plus at most one working draft), rules
+Security, Coding (per technology: Python, Spring Boot, Java, Unix, plus any you add), Architecture and Testing standards live in the SQLite
+database (`~/.aae/data/aae.db`, seeded on first start). Each standard has versions (published, plus at most one working draft), rules
 (Required / Recommended / Optional), metadata and notes; publishing bumps the version. Published standards feed the project onboarding
 "Apply standards" step and the MCP tools `list_standards` / `get_standard`.
 
@@ -298,15 +376,15 @@ repositories and the stacks chosen in the architect inputs (aliases such as Spri
 followed by the general one. They appear in implementation briefs, change plans and the overview.
 
 ## Deleting a project
-**Projects → ⋯ → Delete project…** (project admins and platform admins) opens a confirmation that lists what will be removed (requirements, analysis runs,
-tickets, briefs, combined views, repositories, code chunks, graph nodes, access grants), warns about running jobs, and only enables **Delete project permanently** after you type the
+**Projects → ⋯ → Delete project…** opens a confirmation that lists what will be removed (requirements, analysis runs,
+tickets, briefs, combined views, repositories, code chunks, graph nodes), warns about running jobs, and only enables **Delete project permanently** after you type the
 project's name. Everything linked to the project is deleted:
 - Qdrant: its analysis runs and requirements (`ra_requirements`) and its code index (`ra_code`); the shared reference knowledge base `ra_knowledge` is untouched.
 - FalkorDB: the whole project graph.
-- PostgreSQL: the project, its repositories, tickets (with comments, links and audit trail), implementation briefs, architecture views, access grants and id counters (a project re-created
+- SQLite: the project, its repositories, tickets (with comments, links and audit trail), implementation briefs, architecture views and id counters (a project re-created
   later starts numbering from `01` again).
 - Files AAE owns: the `.aae-repo.config` it wrote into your repositories, the repositories it cloned for the project and its generated docs (`~/.aae/repos/<project>`, `~/.aae/docs/<project>`).
-**Your own local repository folders are never deleted.** Organisation-wide data (standards, users, groups, model settings) is not project data and is kept.
+**Your own local repository folders are never deleted.** Data shared by all projects (standards, model settings, coding agents) is kept.
 The external stores are cleaned first: if FalkorDB or Qdrant is down the call fails with "nothing was deleted" and can simply be retried. A project with running jobs cannot be deleted.
 API: `GET /api/projects/{id}/deletion-preview`, `DELETE /api/projects/{id}?confirm=<project name>` (400 without the confirmation). MCP: `get_project_deletion_preview`, `delete_project(project_id, confirm_name)`.
 
@@ -336,5 +414,5 @@ and can be restored).
 ## Upgrading from sub-requirements
 Earlier versions decomposed each requirement into **sub-requirements** (`REQ-<acronym>-SUB-01`). They are gone: a requirement now carries its own status, scores, rank, acceptance criteria,
 test cases and **one to many tasks**, and the statuses are *In Review, Approved, In Progress, Implemented, Deferred*. Analyses are stored in the new Qdrant collection `ra_requirements`, so old runs
-are simply not visible. To remove them (the old collection and every saved implementation brief, which described sub-requirements; tickets are kept) run `ra purge-legacy`, then re-analyse your
+are simply not visible. To remove them (the old collection and every saved implementation brief, which described sub-requirements; tickets are kept) run `aae ra purge-legacy`, then re-analyse your
 requirements. This cannot be undone.
