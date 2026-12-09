@@ -6,7 +6,7 @@ Do not rely on memory or on copies of the rules: pull the **published** version 
 If the `aae` tools are not available (check with `/mcp`), register the server once for your user, then restart Claude:
 
 ```bash
-claude mcp add --scope user aae -- uv --directory /Users/renjithramachandran/PycharmProjects/AgenticArchEval/aae-mcp run aae-mcp
+claude mcp add --scope user aae -- uv --directory /path/to/AgenticAIOSRepo/aae-mcp run aae-mcp
 ```
 
 (AAE needs its PostgreSQL, Qdrant and FalkorDB containers running.)

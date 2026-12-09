@@ -35,7 +35,7 @@ RA_LLM_PROVIDER=auto
 
 # Optional overrides (defaults shown)
 # RA_LLM_MODEL=claude-sonnet-5-5
-# RA_GEMINI_MODEL=gemini-2.5-pro
+# RA_GEMINI_MODEL=gemini-3.5-flash-lite
 # RA_DB_PATH=~/.aae/data/aae.db          SQLite file with all project data
 # RA_QDRANT_PATH=~/.aae/qdrant           embedded Qdrant (no server)
 # RA_QDRANT_URL=                         set to use a Qdrant server instead, e.g. http://localhost:6333

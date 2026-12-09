@@ -18,7 +18,7 @@ PROVIDERS: dict[str, dict] = {
     "anthropic": {"label": "Claude (Anthropic)", "env": ["ANTHROPIC_API_KEY"], "default_model": settings.llm_model,
                   "models": ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-1"], "embedding_models": []},
     "gemini": {"label": "Gemini (Google)", "env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"], "default_model": settings.gemini_model,
-               "models": ["gemini-2.5-pro", "gemini-2.5-flash"], "embedding_models": ["gemini-embedding-001"]},
+               "models": ["gemini-3.5-flash-lite", "gemini-2.5-pro", "gemini-2.5-flash"], "embedding_models": ["gemini-embedding-001"]},
     "openai": {"label": "OpenAI", "env": ["OPENAI_API_KEY"], "default_model": "gpt-5", "models": ["gpt-5", "gpt-5-mini", "gpt-4.1"],
                "embedding_models": ["text-embedding-3-small", "text-embedding-3-large"]},
 }

@@ -65,7 +65,7 @@ class Settings(BaseSettings):
     # LLM that judges impact / effort / priority
     llm_provider: str = "auto"  # auto | anthropic | gemini  (auto = whichever API key is set, Anthropic first)
     llm_model: str = "claude-sonnet-5-5"
-    gemini_model: str = "gemini-2.5-pro"
+    gemini_model: str = "gemini-3.5-flash-lite"
     llm_effort: str = "medium"
     llm_max_tokens: int = 16000
 
