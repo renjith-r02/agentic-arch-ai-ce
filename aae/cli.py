@@ -40,6 +40,8 @@ RA_LLM_PROVIDER=auto
 # RA_QDRANT_PATH=~/.aae/qdrant           embedded Qdrant (no server)
 # RA_QDRANT_URL=                         set to use a Qdrant server instead, e.g. http://localhost:6333
 # RA_FALKORDB_PORT=6379                  embedded FalkorDB started by `aae start`
+# RA_TEST_EXECUTION_ENABLED=false        true lets "Run test cases" execute the code of your registered repositories on this machine
+# RA_TEST_TIMEOUT_SECONDS=600            limit per repository and test tool
 # RA_CGC_COMMAND=cgc                     CodeGraphContext, for repository scans (uv tool install codegraphcontext)
 # AAE_PORT=8100                          (environment variable) port of the UI / API / MCP server
 """

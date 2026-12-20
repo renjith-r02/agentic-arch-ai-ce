@@ -240,9 +240,16 @@ class Wiegers(Camel):
 
 
 class TestCaseOut(Camel):
+    """A test case in the requirement lists; `GET .../test-cases` returns the full specification."""
     id: str
     title: str
     criterion: str
+    path: str = "positive"
+    level: str = "integration"
+
+
+class RunTestCasesIn(Camel):
+    case_ids: list[str] = Field(default_factory=list, max_length=200)  # empty = every case of the requirement
 
 
 class SubTaskOut(Camel):
@@ -277,7 +284,7 @@ class RequirementOut(Camel):
     effort_tokens: int
     quadrant_label: str
     task_details: list[SubTaskOut]
-    test_cases: list[TestCaseOut] = []  # TC-<acronym>-01, one per acceptance criterion
+    test_cases: list[TestCaseOut] = []  # TC-<acronym>-01, at least one per acceptance criterion
     impact_rationale: str
     priority_rationale: str
     agent_priority: Level
@@ -319,7 +326,7 @@ def requirement_out(run: AnalysisRun, s: BusinessRequirement, position: int, pro
         task_details=[SubTaskOut(id=t.id, title=t.title, description=t.description, est_coding_tokens=t.est_coding_tokens,
                                 tags=task_layer_tags(t.layers, t.title, t.description))
                       for t in s.tasks],
-        test_cases=[TestCaseOut(id=c.id, title=c.title, criterion=c.criterion) for c in s.test_cases],
+        test_cases=[TestCaseOut(id=c.id, title=c.title, criterion=c.criterion, path=c.path, level=c.level) for c in s.test_cases],
         impact_rationale=s.impact_rationale, priority_rationale=s.priority_rationale, agent_priority=s.llm_priority,
         agent_rank=s.llm_rank, human_priority=s.human_priority, human_rank=s.human_rank, overridden=s.overridden,
         quality_issues=s.quality_issues,

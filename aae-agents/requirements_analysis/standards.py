@@ -144,7 +144,9 @@ def diff_counts(base: Content | None, new: Content) -> dict[str, int]:
 
 
 class StandardsStore:
-    def __init__(self, path: Path | str | None = None, seed: bool = True):
+    def __init__(self, path: Path | str | None = None, seed: bool = True, default_documents: Path | None = None):
+        """`seed` fills an EMPTY database with the starter standards and, when a folder is given, the standards documents in `default_documents`.
+        A database that already has standards is never changed."""
         self._db = connect(path)
         self._lock = threading.RLock()
         with self._lock:
@@ -166,6 +168,10 @@ class StandardsStore:
                 from .standards_seed import seed_standards
 
                 seed_standards(self)
+                if default_documents is not None:
+                    from .standards_documents import add_default_documents
+
+                    add_default_documents(self, default_documents)
             self._db.commit()
 
     # ---- helpers ----------------------------------------------------------------------

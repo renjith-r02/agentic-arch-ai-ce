@@ -1,4 +1,4 @@
-"""TSK-AAE-103: tasks written from the architecture, and quality-engineering tasks."""
+"""TSK-AAE-103: tasks written from the architecture."""
 from __future__ import annotations
 
 import pytest
@@ -66,37 +66,6 @@ def test_started_draft_tickets_are_kept_when_the_architecture_drops_their_task(b
     svc.wait(svc.start_generate_tasks("aae", "M1").id, 60)
 
     assert svc.tickets.get("aae", started.key).status == "in-progress"  # work in progress is never deleted
-
-
-def test_quality_tasks_need_tasks_and_become_tickets_from_the_architect_inputs(backlog) -> None:  # noqa: F811
-    svc, llm = backlog, FakeLLM()
-    _planned(svc, llm)
-    job = svc.wait(svc.start_quality_tasks("aae", "M1").id, 60)
-    assert job.status == "succeeded" and job.kind == "quality-tasks"
-    assert "No direct DB access from controllers" in llm.qe_user and "Use Stripe for gift cards" in llm.qe_user  # architect inputs
-    assert _titles(svc)[0] in llm.qe_user  # ... and the tasks
-    quality = svc.list_quality_tasks("aae", "M1")
-    assert [t.title for t in quality] == ["Test: gift card payment", "Test: refund limits"]
-    assert all(t.type == "task" and t.key.startswith("TSK-AAE-") and t.labels[0] == "qe" and t.source["kind"] == "quality" for t in quality)
-
-
-def test_quality_tasks_are_not_duplicated_and_are_apart_from_the_implementation_tasks(backlog) -> None:  # noqa: F811
-    svc, llm = backlog, FakeLLM()
-    _planned(svc, llm)
-    svc.wait(svc.start_quality_tasks("aae", "M1").id, 60)
-    second = svc.wait(svc.start_quality_tasks("aae", "M1").id, 60)
-    assert len(svc.list_quality_tasks("aae", "M1")) == 2 and any("0 quality-engineering ticket(s) created" in line for line in second.progress)
-    svc.wait(svc.start_generate_tasks("aae", "M1").id, 60)  # rewriting the implementation tasks leaves the testing tickets alone
-    assert len(svc.list_quality_tasks("aae", "M1")) == 2
-
-
-def test_quality_tasks_need_implementation_tasks(backlog) -> None:  # noqa: F811
-    svc = backlog
-    run = svc.get_run("aae")
-    run.requirements[0].tasks = []
-    svc.results.save_run(run)
-    with pytest.raises(ServiceError, match="no tasks yet"):
-        svc.start_quality_tasks("aae", "M1")
 
 
 def test_an_llm_failure_is_reported_through_the_job(backlog) -> None:  # noqa: F811

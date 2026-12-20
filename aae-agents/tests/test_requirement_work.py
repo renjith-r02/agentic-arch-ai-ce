@@ -70,13 +70,13 @@ class TestWhatAnAgentPulls:
     def test_the_work_package_has_the_tasks_the_test_cases_the_quality_tasks_and_the_steps(self, backlog) -> None:  # noqa: F811
         svc = backlog
         svc._llm_factory = lambda p=None, m=None: FakeLLM()
-        assert svc.wait(svc.start_quality_tasks("aae", "M1").id, 60).status == "succeeded"
+        assert svc.wait(svc.start_design_test_cases("aae", "M1").id, 60).status == "succeeded"
         package = svc.requirement_work_package("aae", "M1")
         assert package["requirement"]["external_id"] == "M1" and package["requirement"]["acceptance_criteria"]
-        assert [t["title"] for t in package["quality_tasks"]] == ["Test: gift card payment", "Test: refund limits"]
+        assert [t["title"] for t in package["quality_tasks"]] == ["Test: integration tests of Pay with gift cards"]
         assert package["tasks"] and all(t["key"].startswith("TSK-") and t["status"] == "incoming" for t in package["tasks"])
         assert package["test_cases"] and package["test_cases"][0]["id"].startswith("TC-")
-        assert package["progress"]["total"] == len(package["tasks"]) + 2 and package["progress"]["all_done"] is False
+        assert package["progress"]["total"] == len(package["tasks"]) + 1 and package["progress"]["all_done"] is False
         assert any("Mark each finished task" in step for step in package["how_to"])
 
 

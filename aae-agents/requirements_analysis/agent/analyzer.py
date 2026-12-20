@@ -7,11 +7,13 @@ from __future__ import annotations
 import uuid
 from collections.abc import Callable, Sequence
 
+from ..test_analysis.design import cases_from_criteria
+from ..test_analysis.models import TestAnalysis
+
 from ..knowledge_store import KnowledgeStore
 from . import prompts
 from .llm import StructuredLLM
-from .models import (AnalysisRun, BusinessRequirement, ExtractedRequirements, RequirementAnalysis, TestCase,
-                     apply_wiegers)
+from .models import (AnalysisRun, BusinessRequirement, ExtractedRequirements, RequirementAnalysis, apply_wiegers)
 from .prioritizer import Prioritizer, fallback_key
 from .retrieval import (ANALYZE_OPS, CONTEXT_BUDGET_TOKENS, PRIORITIZE_QUERIES, format_context,  # noqa: F401 -- re-exported
                         retrieve)
@@ -22,9 +24,12 @@ __all__ = ["ANALYZE_OPS", "CONTEXT_BUDGET_TOKENS", "PRIORITIZE_QUERIES", "Requir
 
 class RequirementsAnalysisAgent:
     def __init__(self, llm: StructuredLLM, knowledge: KnowledgeStore,
-                 progress: Callable[[str], None] | None = None, new_id: Callable[[str], str] | None = None):
+                 progress: Callable[[str], None] | None = None, new_id: Callable[[str], str] | None = None,
+                 design_tests: Callable[[BusinessRequirement], TestAnalysis] | None = None):
         """`new_id(kind)` allocates internal ids ("BR" for requirements, "TSK" for tasks, "TC" for test cases).
-        Without it, ids derive from the input ids (CLI use)."""
+        Without it, ids derive from the input ids (CLI use). `design_tests` is the test analysis agent; without it every
+        acceptance criterion gets a placeholder test case (when there are internal ids)."""
+        self.design_tests = design_tests
         self.new_id = new_id
         self.llm, self.kb = llm, knowledge
         self.log = progress or (lambda m: None)
@@ -50,12 +55,21 @@ class RequirementsAnalysisAgent:
         res = self.llm.generate(system, user, RequirementAnalysis, "submit_analysis",
                                 "Submit the refined, scored requirement with its tasks.")
         tasks = [t.model_copy(update={"id": self.new_id("TSK") if self.new_id else ""}) for t in res.tasks]
-        cases = [TestCase(id=self.new_id("TC"), title=f"Verify: {c}"[:200], criterion=c) for c in res.acceptance_criteria] if self.new_id else []
         done = req.model_copy(update=dict(
             run_id=run_id, statement=res.statement, module=res.module, sub_module=res.sub_module, tasks=tasks, impact=res.impact,
             impact_rationale=res.impact_rationale, benefit=res.benefit, penalty=res.penalty, cost=res.cost, risk=res.risk, moscow=res.moscow,
-            acceptance_criteria=res.acceptance_criteria, test_cases=cases, quality_issues=res.quality_issues, knowledge_refs=ids))
+            acceptance_criteria=res.acceptance_criteria, quality_issues=res.quality_issues, knowledge_refs=ids))
         return done, res, ids
+
+    def _add_test_cases(self, run: AnalysisRun, req: BusinessRequirement) -> None:
+        """Give an analysed requirement its test cases; how they were designed is kept on the run."""
+        if self.design_tests is not None:
+            result = self.design_tests(req)
+            req.test_cases = result.cases
+            run.test_analyses[req.id] = result.record.model_dump(mode="json")
+        elif self.new_id is not None:
+            new_id = self.new_id
+            req.test_cases = cases_from_criteria(req.acceptance_criteria, lambda: new_id("TC"))
 
     # ---- stage 2 ---------------------------------------------------------------------
     def prioritize(self, subs: list[BusinessRequirement]) -> str:
@@ -97,6 +111,7 @@ class RequirementsAnalysisAgent:
         req = self._register(requirement, len(run.requirements) + 1)
         self.log(f"analysing {req.external_id or req.id}: {req.title}")
         done, res, _ = self.analyze_requirement(req, run.run_id)
+        self._add_test_cases(run, done)
         run.requirements.append(done)
         run.assumptions[done.id] = res.assumptions
         run.source_issues[done.id] = res.source_quality_issues
@@ -114,6 +129,7 @@ class RequirementsAnalysisAgent:
             req = self._register(original, n)
             self.log(f"[{n}/{len(requirements)}] analysing {req.external_id or req.id}: {req.title}")
             done, res, _ = self.analyze_requirement(req, run_id)
+            self._add_test_cases(run, done)
             run.requirements.append(done)
             run.assumptions[done.id] = res.assumptions
             run.source_issues[done.id] = res.source_quality_issues

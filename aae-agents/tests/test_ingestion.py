@@ -1,6 +1,8 @@
 import re
 
+from requirements_analysis.config import settings
 from requirements_analysis.ingestion.models import OPERATIONS, Chunk
+from requirements_analysis.test_analysis.knowledge import load_reference
 
 MAX_TOK = 900  # chunk size target the knowledge base was built with
 
@@ -84,7 +86,16 @@ def test_parent_child_links(chunks):
 
 def test_decomposition_and_effort_tags(chunks):
     assert any(c.metadata.supports_token_effort and "effort_estimation" in c.metadata.operation for c in chunks)
-    for op in OPERATIONS:
-        assert any(op in c.metadata.operation for c in chunks), op
+    for op in OPERATIONS:  # the testing operations come with the reference of the test analysis agent
+        assert any(op in c.metadata.operation for c in [*chunks, *load_reference()]), op
     assert {c.metadata.decomposition_level for c in chunks} >= {"high_level", "module", "sub_module"}
 
+
+def test_ingest_adds_the_testing_reference_to_the_bundled_knowledge_only(chunks, embedder):
+    from requirements_analysis.ingestion.load import ingest_knowledge
+    from requirements_analysis.knowledge_store import KnowledgeStore, make_client
+
+    bundled = ingest_knowledge(KnowledgeStore(make_client(":memory:"), embedder))
+    assert bundled["total"] == len(chunks) + len(load_reference())
+    own = ingest_knowledge(KnowledgeStore(make_client(":memory:"), embedder), file=settings.knowledge_file)
+    assert own["total"] == len(chunks)

@@ -145,6 +145,21 @@ def _items(lines: list[str]) -> tuple[list[str], list[str]]:
     return ["\n".join(x for x in b if x) for b in blocks], pre
 
 
+def _heading_lines(lines: list[str]) -> list[int]:
+    """Indexes of the Markdown headings; a `# comment` inside a fenced code block is not one."""
+    found: list[int] = []
+    fence = ""
+    for i, line in enumerate(lines):
+        mark = re.match(r"\s{0,3}(`{3,}|~{3,})(.*)$", line)
+        if mark and not fence:
+            fence = mark.group(1)
+        elif mark and mark.group(1).startswith(fence) and not mark.group(2).strip():
+            fence = ""
+        elif not fence and _HEADING.match(line):
+            found.append(i)
+    return found
+
+
 def parse_rules(text: str) -> ParseResult:
     """Rules found in `text` (see the module docstring). Duplicated titles are kept once; at most MAX_RULES are returned."""
     warnings: list[str] = []
@@ -156,7 +171,7 @@ def parse_rules(text: str) -> ParseResult:
     lines = text.split("\n")
     out: list[ImportedRule] = []
 
-    headings = [i for i, l in enumerate(lines) if _HEADING.match(l)]
+    headings = _heading_lines(lines)
     if len(headings) >= 2:  # one rule per heading, the text under it is the description
         if headings[0] > 0 and "".join(lines[:headings[0]]).strip():
             warnings.append("Text before the first heading was ignored.")

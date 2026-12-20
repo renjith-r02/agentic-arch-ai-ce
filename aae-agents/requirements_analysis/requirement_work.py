@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from .agent.models import BusinessRequirement
 from .errors import ServiceError
+from .quality_tickets import KIND as QUALITY_KIND
 from .requirement_status import delivery
 from .tickets import Ticket, TicketError
 
@@ -20,14 +21,15 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_QUALITY_KIND = "quality"
 _TICKET_FIELDS = ("key", "title", "status", "priority", "assignee", "labels", "description", "has_analysis")
 
 HOW_TO = [
     "Read the requirement context first (get_requirement_context): acceptance criteria, architect decisions, "
     "change plan, standards.",
     "Work the tasks in order: set a task `in-progress` when you start it, implement it and its tests.",
-    "Implement every test case (TC ids) and the quality-engineering tasks; run the tests.",
+    "Implement every test case (its steps, test data and expected results) and the quality-engineering tasks; run the tests.",
+    "Put the test-case id in the NAME of the test (pytest: `def test_tc_aae_01_...`, Vitest: `it('TC-AAE-01 ...')`): "
+    "AAE finds and runs the tests of a case by it.",
     "Mark each finished task `done` (complete_requirement_tasks, or update_ticket) with a short comment as soon "
     "as its tests pass.",
     "When every task is done, set the requirement to `Implemented` (set_requirement_status).",
@@ -91,9 +93,9 @@ class RequirementWork:
                 "assignee_type": req.assignee_type,
                 "acceptance_criteria": req.acceptance_criteria,
             },
-            "tasks": [self._ticket_view(t) for t in tickets if t.source.get("kind") != _QUALITY_KIND],
-            "quality_tasks": [self._ticket_view(t) for t in tickets if t.source.get("kind") == _QUALITY_KIND],
-            "test_cases": [{"id": c.id, "title": c.title, "criterion": c.criterion} for c in req.test_cases],
+            "tasks": [self._ticket_view(t) for t in tickets if t.source.get("kind") != QUALITY_KIND],
+            "quality_tasks": [self._ticket_view(t) for t in tickets if t.source.get("kind") == QUALITY_KIND],
+            "test_cases": [c.model_dump(mode="json") for c in req.test_cases],
             "progress": self.progress(project_id, req.id),
             "how_to": HOW_TO,
         }

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from typing import Protocol, TypeVar
+from typing import Any, Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
@@ -68,6 +68,26 @@ class AnthropicLLM:
         raise RuntimeError(f"LLM did not return a valid {tool_name}: {last_err[:500]}")
 
 
+_NAMED_SCHEMAS = ("properties", "$defs")  # their keys are names chosen by us, not JSON-schema keywords
+
+
+def gemini_schema(node: Any) -> Any:
+    """A JSON schema Gemini can serve: array length limits become text in the description.
+
+    Gemini compiles the schema into a constraint and refuses `maxItems` on nested arrays ("too many states for serving").
+    The limit still holds: the answer is validated against the pydantic model.
+    """
+    if isinstance(node, list):
+        return [gemini_schema(x) for x in node]
+    if not isinstance(node, dict):
+        return node
+    out = {k: {name: gemini_schema(s) for name, s in v.items()} if k in _NAMED_SCHEMAS else gemini_schema(v)
+           for k, v in node.items() if k != "maxItems"}
+    if "maxItems" in node:
+        out["description"] = f"{node.get('description', '')} (at most {node['maxItems']} items)".strip()
+    return out
+
+
 class GeminiLLM:
     """Google Gemini via google-genai, using JSON-schema constrained output validated with pydantic."""
 
@@ -84,7 +104,7 @@ class GeminiLLM:
 
         cfg = types.GenerateContentConfig(
             system_instruction=system, max_output_tokens=self.max_tokens,
-            response_mime_type="application/json", response_json_schema=schema.model_json_schema())
+            response_mime_type="application/json", response_json_schema=gemini_schema(schema.model_json_schema()))
         prompt, last_err = user, ""
         for _ in range(2):
             resp = self.client.models.generate_content(model=self.model, contents=prompt, config=cfg)

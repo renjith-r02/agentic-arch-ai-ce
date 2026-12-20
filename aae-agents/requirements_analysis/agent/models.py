@@ -117,11 +117,58 @@ class PriorityChange(BaseModel):
     note: str = ""
 
 
+TestPath = Literal["positive", "negative", "edge"]
+TestLevel = Literal["unit", "integration", "contract", "e2e", "non-functional"]
+CaseStatus = Literal["passed", "failed", "error", "skipped", "not_implemented"]
+
+
+class TestInput(BaseModel):
+    __test__ = False  # not a pytest class
+    name: str
+    value: str
+
+
+class TestDataSet(BaseModel):
+    """One set of exact input values of a test case."""
+    __test__ = False  # not a pytest class
+    coverage_item: str = Field(default="", description="The partition, boundary, rule or transition it exercises")
+    technique: str = ""
+    valid_invalid: Literal["valid", "invalid"] = "valid"
+    inputs: list[TestInput] = Field(default_factory=list)
+    expected_outcome: str
+    source: str = Field(default="", description="How the data is made, e.g. rule-based, pairwise, Faker with seed 42")
+    notes: str = ""
+
+
+class TestCaseResult(BaseModel):
+    """The last execution of the automated tests of a test case."""
+    __test__ = False  # not a pytest class
+    status: CaseStatus
+    at: str = Field(default_factory=now)
+    tests: list[str] = Field(default_factory=list)  # names of the tests that carry the id of the case
+    duration_seconds: float = 0.0
+    message: str = ""
+
+
 class TestCase(BaseModel):
-    """A test case derived from one acceptance criterion of a requirement; `id` is TC-<project acronym>-01."""
+    """A test case of a requirement, designed by the test analysis agent; `id` is TC-<project acronym>-01. `criterion` is the acceptance criterion it
+    verifies (empty when it verifies something else, see `traces_to`). Cases made without the agent only have the first three fields."""
+    __test__ = False  # not a pytest class
     id: str
     title: str
     criterion: str
+    path: TestPath = "positive"
+    level: TestLevel = "integration"
+    priority: Level = "Medium"
+    traces_to: list[str] = Field(default_factory=list)
+    preconditions: list[str] = Field(default_factory=list)
+    steps: list[str] = Field(default_factory=list)
+    expected_results: list[str] = Field(default_factory=list)
+    postconditions: str = ""
+    techniques: list[str] = Field(default_factory=list)
+    coverage_items: list[str] = Field(default_factory=list)
+    test_data: list[TestDataSet] = Field(default_factory=list)
+    last_result: TestCaseResult | None = None
 
 
 class BusinessRequirement(BaseModel):
@@ -147,7 +194,7 @@ class BusinessRequirement(BaseModel):
     wiegers_score: float = 0.0
     moscow: MoSCoW = "Should"
     acceptance_criteria: list[str] = Field(default_factory=list)
-    test_cases: list[TestCase] = Field(default_factory=list)  # one per acceptance criterion
+    test_cases: list[TestCase] = Field(default_factory=list)  # at least one per acceptance criterion
     quality_issues: list[str] = Field(default_factory=list)
     knowledge_refs: list[str] = Field(default_factory=list)
     # agent (LLM) judgement
@@ -261,6 +308,7 @@ class AnalysisRun(BaseModel):
     architect_inputs: dict[str, dict] = Field(default_factory=dict)  # {decisions, constraints, rationale, updated_at, updated_by} by requirement id
     diagrams: dict[str, dict] = Field(default_factory=dict)  # {items:[{id,title,kind,description,mermaid,generated_at}], generated_at, source, based_on, warnings} by requirement id
     plans: dict[str, dict] = Field(default_factory=dict)  # saved change plans (ChangePlan dumps) by requirement internal id
+    test_analyses: dict[str, dict] = Field(default_factory=dict)  # how the test cases were designed (TestAnalysisRecord dumps) by requirement internal id
     # The project's default architect inputs. Set by the service when it loads the run; never saved with it.
     project_architect_inputs: dict = Field(default_factory=dict, exclude=True)
 

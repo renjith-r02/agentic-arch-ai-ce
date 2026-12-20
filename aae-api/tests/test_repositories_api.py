@@ -635,11 +635,11 @@ def test_tasks_are_written_from_the_architecture_and_quality_tasks_listed(client
     assert {t["title"] for t in tasks} == {"Add gift card model", "Gift card checkout screen"}
 
     assert client.get(f"{base}/M1/quality-tasks").json() == []
-    qe = client.post(f"{base}/M1/quality-tasks")
-    assert qe.status_code == 202 and qe.json()["kind"] == "quality-tasks"
+    assert client.post(f"{base}/M1/quality-tasks").status_code == 405  # they are created with the test cases
+    qe = client.post(f"{base}/M1/test-cases/design")
     assert wait_job(client, qe.json()["id"])["status"] == "succeeded"
     listed = client.get(f"{base}/M1/quality-tasks").json()
-    assert [t["title"] for t in listed] == ["Test: gift card payment", "Test: refund limits"] and listed[0]["labels"][0] == "qe"
+    assert [t["title"] for t in listed] == ["Test: integration tests of Pay for orders"] and listed[0]["labels"][0] == "qe"
     assert client.get(f"{base}/ghost/quality-tasks").status_code == 404
 
 
@@ -771,3 +771,22 @@ def test_one_local_user_and_no_access_management(client):
     assert [u["id"] for u in client.get("/api/onboarding/options").json()["users"]] == ["u-local"]  # nobody else to assign or pick
     assert client.get("/api/settings/access").status_code == 404 and client.post("/api/settings/access/users", json={"name": "x", "email": "x@y.z"}).status_code == 404
     assert client.get("/api/settings/models").status_code == 200 and client.get("/api/projects/aae/deletion-preview").status_code == 200  # no header needed
+
+
+def test_test_cases_are_designed_listed_exported_and_not_run_unless_enabled(client):
+    base = "/api/projects/stylesync/requirements"
+    wait_job(client, client.post(base, json={"externalId": "M1", "title": "Pay for orders", "analyzeImpact": False}).json()["id"])
+    view = client.get(f"{base}/M1/test-cases").json()
+    assert [c["path"] for c in view["testCases"]] == ["positive", "negative"] and view["testCases"][0]["expectedResults"] == ["accepted"]
+    assert view["analysis"]["standards"] == ["testing v1.0"] and view["stale"] is False and view["executionEnabled"] is False
+    assert [c["path"] for c in client.get(base).json()[0]["testCases"]] == ["positive", "negative"]  # the requirement list names them too
+
+    made = client.post(f"{base}/M1/test-cases/design")
+    assert made.status_code == 202 and made.json()["kind"] == "test-cases"
+    assert wait_job(client, made.json()["id"])["status"] == "succeeded"
+    data = client.get(f"{base}/M1/test-cases/data.csv")
+    assert data.headers["content-type"].startswith("text/csv") and data.text.startswith("data_set_id,coverage_item,technique,valid_invalid,input_code")
+    refused = client.post(f"{base}/M1/test-cases/run", json={"caseIds": []})
+    assert refused.status_code == 400 and "RA_TEST_EXECUTION_ENABLED" in refused.json()["detail"]
+    assert client.post(f"{base}/M1/test-cases/run").status_code == 400  # the body is optional
+    assert client.get(f"{base}/ghost/test-cases").status_code == 404

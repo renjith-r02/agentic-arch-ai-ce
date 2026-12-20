@@ -31,6 +31,10 @@ class Settings(BaseSettings):
 
     home: Path = AAE_HOME
     knowledge_file: Path = PACKAGE / "knowledge" / "ra_knowledge_base.md"  # the knowledge base `aae ingest` loads (shipped with the package)
+    # The testing reference of the test analysis agent; `aae ingest` adds it to the knowledge base
+    test_reference_path: Path = PACKAGE / "knowledge" / "test_analysis_agent_open_sources_reference.md"
+    # <TECHNOLOGY>_CODING_STANDARDS.md documents: added to the standards when a new (empty) database is set up
+    standards_dir: Path = PACKAGE / "knowledge" / "standards"
     output_dir: Path = AAE_HOME / "output"
     db_path: Path = AAE_HOME / "data" / "aae.db"  # SQLite: all project data
 
@@ -56,6 +60,10 @@ class Settings(BaseSettings):
     cgc_command: str = "cgc"
     cgc_timeout_seconds: int = 1800
     repos_workspace: Path = AAE_HOME / "repos"  # where git URLs are cloned
+
+    # Running test cases executes the code of the registered repositories on this machine: off unless you trust them
+    test_execution_enabled: bool = False
+    test_timeout_seconds: int = 600  # per repository and test tool
 
     # Local, free embeddings (fastembed / ONNX) - no API cost for indexing. Jina v2 small has an
     # 8192-token window, so 400-900 token chunks (and the 2.6k-token Wiegers model) are embedded whole.

@@ -12,6 +12,7 @@ from requirements_analysis.agent.models import (BusinessRequirement, ExtractedRe
                                                 quadrant)
 from requirements_analysis.agent.result_store import ResultStore
 from requirements_analysis.knowledge_store import KnowledgeStore, make_client
+from requirements_analysis.test_analysis.models import MAX_CASES, DesignedCase, TestAnalysisLLM
 
 
 PROFILES = [("High", (4000, 3000), "Must"), ("Medium", (30000,), "Should"), ("Low", (90000,), "Could")]  # successive requirements get different scores
@@ -55,11 +56,16 @@ class FakeLLM:
             return ImpactLLM(risk="High", summary="Touches the order service.", new_components=["GiftCardService"], tests_to_update=["tests/test_orders.py"],
                              risks=["Backward compatibility of /orders"],
                              component_notes=[ComponentNote(path="app/orders.py", symbol="create_order", change_needed="Accept a gift card payment method")])
+        if schema is TestAnalysisLLM:  # two cases per acceptance criterion: the good path and a refused one
+            self.design_system, self.design_user = system, user
+            block = user.split("# Acceptance criteria\n")[1].split("\n\n# Tasks")[0]
+            numbered = __import__("re").findall(r"^(\d+)\. (.*)$", block, __import__("re").M)
+            return getattr(self, "designed", None) or TestAnalysisLLM(summary="Covers every criterion.", cases=[
+                DesignedCase(title=f"{word} {text}", criterion_number=int(n), path=path, techniques=["Equivalence Partitioning"], expected_results=[outcome],
+                             test_data=[{"valid_invalid": valid, "inputs": [{"name": "code", "value": value}], "expected_outcome": outcome, "technique": "EP"}])
+                for n, text in numbered
+                for word, path, valid, value, outcome in (("Accepts:", "positive", "valid", "GC-1", "accepted"), ("Refuses:", "negative", "invalid", "", "rejected with 400"))])
         if schema is GeneratedTasks:
-            if system.startswith("You are a senior quality engineer"):  # quality-engineering tasks
-                self.qe_user = user
-                return GeneratedTasks(tasks=[SubTask(title="Test: gift card payment", description="e2e of the payment", est_coding_tokens=2000),
-                                             SubTask(title="Test: refund limits", description="unit tests of the constraint", est_coding_tokens=1500)])
             self.tasks_user = user  # implementation tasks written from the architecture
             return GeneratedTasks(tasks=self.generated_tasks if getattr(self, "generated_tasks", None) else [
                 SubTask(title="Add gift card model", description="gift_cards table", est_coding_tokens=3000, layers=["service"]),
@@ -211,6 +217,27 @@ def test_gemini_llm_validates_and_retries():
     llm = GeminiLLM(model="g", client=C())
     assert llm.generate("s", "u", PrioritizationResult, "t", "d").summary == "ok"
     assert llm.usage["input"] == 10
+
+
+def test_gemini_gets_no_array_length_limits_but_they_are_still_enforced():
+    """Gemini refuses the test-case schema with `maxItems` ("too many states for serving")."""
+    from types import SimpleNamespace as NS
+    from requirements_analysis.agent.llm import GeminiLLM
+    sent = []
+    too_many = json.dumps({"tasks": [{"title": f"t{i}", "description": "d", "est_coding_tokens": 500} for i in range(16)]})
+
+    class C:
+        class models:
+            @staticmethod
+            def generate_content(model, contents, config):
+                sent.append(config.response_json_schema)
+                return NS(text=too_many, usage_metadata=None)
+
+    for schema in (TestAnalysisLLM, GeneratedTasks):
+        with pytest.raises(RuntimeError, match="did not return a valid"):
+            GeminiLLM(model="g", client=C()).generate("s", "u", schema, "t", "d")
+    assert all("maxItems" not in json.dumps(s) for s in sent)
+    assert f"at most {MAX_CASES} items" in sent[0]["properties"]["cases"]["description"] and sent[0]["properties"]["cases"]["minItems"] == 1
 
 
 def test_document_mode_extracts_then_analyses_with_document_context(kb):

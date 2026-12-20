@@ -94,7 +94,8 @@ def test_internal_ids_and_external_ids(svc):
     assert task_ids == [f"TSK-SW-{n:02d}" for n in range(1, len(task_ids) + 1)] and task_ids and all(len(r.tasks) >= 1 for r in reqs)
     case_ids = [c.id for s in reqs for c in s.test_cases]
     assert case_ids == [f"TC-SW-{n:02d}" for n in range(1, len(case_ids) + 1)]
-    assert all(c.criterion in s.acceptance_criteria and c.title == f"Verify: {c.criterion}" for s in reqs for c in s.test_cases) and len(case_ids) == sum(len(s.acceptance_criteria) for s in reqs)
+    assert all(c.criterion in s.acceptance_criteria and c.expected_results for s in reqs for c in s.test_cases)  # designed by the test analysis agent
+    assert len(case_ids) == 2 * sum(len(s.acceptance_criteria) for s in reqs) and set(run.test_analyses) == {s.id for s in reqs}
     # counters are per project and never reused
     other = svc.wait(svc.start_analysis("aae", text="x").id, 30)
     assert min(s.id for s in svc.get_run("aae", other.run_id).requirements) == "REQ-AAE-01"

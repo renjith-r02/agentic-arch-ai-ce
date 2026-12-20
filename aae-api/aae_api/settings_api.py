@@ -108,7 +108,7 @@ def set_embedding(body: EmbeddingIn, models: ModelSettings = Models, admin: dict
 
 @router.put("/agents/{role}")
 def set_agent_model(role: str, body: AssignmentIn, models: ModelSettings = Models, admin: dict = Admin) -> dict:
-    """Map an agent role (requirements-analyst, impact-analyst, architecture-agent) to a provider / model; provider null clears it."""
+    """Map an agent role (requirements-analyst, impact-analyst, architecture-agent, test-analyst) to a provider / model; provider null clears it."""
     models.set_assignment(role, body.provider, body.model, by=admin["name"])
     return camelize(_view(models))
 

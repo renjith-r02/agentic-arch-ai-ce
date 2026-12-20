@@ -30,6 +30,7 @@ ROLES = {
     "requirements-analyst": {"label": "Requirements Analyst Agent", "description": "Requirements analysis: decomposition, prioritisation, effort, extraction from documents."},
     "impact-analyst": {"label": "Impact Analysis Agent", "description": "Repository analysis: impact on existing code, the change plan (files / symbols to change)."},
     "architecture-agent": {"label": "Architecture Agent", "description": "Architecture diagrams and the consolidated combined architecture view."},
+    "test-analyst": {"label": "Test Analysis Agent", "description": "Test cases of a requirement: design, test data and the impact of changes on existing cases."},
 }
 
 

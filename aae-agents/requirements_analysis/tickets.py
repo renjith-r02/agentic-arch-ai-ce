@@ -82,6 +82,7 @@ DEFAULT_AGENTS = [
     ("requirements-analyst", "Requirements Analyst Agent", "Decomposes and prioritises requirements and keeps their acceptance criteria sharp.", ["architecture-change-request"]),
     ("impact-analyst", "Impact Analysis Agent", "Analyses the impact of a change on existing code, APIs and dependencies.", ["impact-analysis-task", "architecture-change-request"]),
     ("architecture-agent", "Architecture Agent", "Updates diagrams and other architecture artifacts.", ["architecture-change-request"]),
+    ("test-analyst", "Test Analysis Agent", "Designs the test cases and test data of a requirement according to the testing standards.", ["task"]),
     ("governance-reviewer", "Governance Review Agent", "Checks changes against the organisation's standards.", ["governance-review"]),
     ("code-generation", "Code Generation Agent", "Implements tasks from the implementation brief.", ["task", "bug"]),
     # coding agents that work tickets through the AAE MCP server (get_agent_work / get_ticket / update_ticket)
@@ -365,7 +366,7 @@ class TicketStore:
             self._db.commit()
         return self.get(project_id, key)
 
-    EDITABLE = ("title", "description", "priority", "labels", "architecture", "artifacts", "standards")
+    EDITABLE = ("title", "description", "priority", "labels", "architecture", "artifacts", "standards", "source")
 
     def update(self, project_id: str, key: str, actor: str = "human", assignee_type: str | None = None, **fields) -> Ticket:
         t = self.get(project_id, key)
@@ -390,7 +391,7 @@ class TicketStore:
             if v == old:
                 continue
             sets.append(f"{k}=?")
-            args.append(json.dumps(v) if k in ("labels", "architecture", "artifacts", "standards") else (v.strip() if isinstance(v, str) else v))
+            args.append(json.dumps(v) if k in ("labels", "architecture", "artifacts", "standards", "source") else (v.strip() if isinstance(v, str) else v))
             notes.append(f"{k}: {old if not isinstance(old, (list, dict)) else '…'} → {v if not isinstance(v, (list, dict)) else '…'}" if k not in ("description",) else "description edited")
         if sets:
             with self._lock:

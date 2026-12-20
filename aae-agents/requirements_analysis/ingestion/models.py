@@ -7,11 +7,13 @@ from pydantic import BaseModel, Field
 Source = Literal[
     "impact_effort_matrix", "babok_v2", "ibm_get_it_right",
     "iiba_core_standard", "moscow", "wiegers_prioritization",
+    "test_analysis_reference",
 ]
 Operation = Literal[
     "impact_scoring", "effort_estimation", "prioritization", "quality_check",
     "modularization", "module_breakdown", "subtask_decomposition",
     "coding_agent_handoff", "functional_decomposition", "work_breakdown_structure",
+    "test_case_generation", "test_impact_analysis", "test_data",
 ]
 OPERATIONS: tuple[str, ...] = Operation.__args__  # type: ignore[attr-defined]
 DecompositionLevel = Literal["high_level", "module", "sub_module", "sub_task"]

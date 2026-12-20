@@ -22,7 +22,7 @@ from requirements_analysis.attachments import MAX_BYTES, AttachmentError, TooLar
 from .settings_api import router as settings_router
 from requirements_analysis.model_settings import SettingsError
 from requirements_analysis.tickets import TicketError
-from .schemas import (BriefMetaOut, BriefOut, ArchitectInputsIn, CombineDiagramsIn, TicketIn, TicketPatch, ProjectCodingAgentsIn, RequirementAssigneeIn, CompleteTasksIn, TicketTransitionIn, TicketCommentIn, TicketLinkIn, TicketSuggestIn, AcronymIn, CaptionIn, StatusIn, AgentIn, AgentPatch, camelize, AnalyzeOnlyIn, ImpactOut, AddRepositoryIn, RepositorySettingsIn, GraphQueryIn, InspectIn, RepositoryOut, StackOut, AddRequirementIn, AnalysisIn, JobOut, OnboardingIn, PriorityIn, ProjectOut, RequirementOut,
+from .schemas import (BriefMetaOut, BriefOut, ArchitectInputsIn, CombineDiagramsIn, TicketIn, TicketPatch, ProjectCodingAgentsIn, RequirementAssigneeIn, CompleteTasksIn, RunTestCasesIn, TicketTransitionIn, TicketCommentIn, TicketLinkIn, TicketSuggestIn, AcronymIn, CaptionIn, StatusIn, AgentIn, AgentPatch, camelize, AnalyzeOnlyIn, ImpactOut, AddRepositoryIn, RepositorySettingsIn, GraphQueryIn, InspectIn, RepositoryOut, StackOut, AddRequirementIn, AnalysisIn, JobOut, OnboardingIn, PriorityIn, ProjectOut, RequirementOut,
                       SummaryOut, requirement_out, summary_out)
 
 
@@ -294,15 +294,36 @@ def generate_requirement_tasks(project_id: str, ref: str, svc: AnalysisService =
 
 @router.get("/projects/{project_id}/requirements/{ref}/quality-tasks", tags=["requirements"])
 def list_requirement_quality_tasks(project_id: str, ref: str, svc: AnalysisService = Svc) -> list[dict]:
-    """The quality-engineering Task tickets of a requirement, oldest first."""
+    """The quality-engineering Task tickets of a requirement, oldest first: one per test level, created with the test cases (`POST .../test-cases/design`)."""
     return camelize([svc.ticket_summary(t) for t in svc.list_quality_tasks(project_id, ref)])
 
 
-@router.post("/projects/{project_id}/requirements/{ref}/quality-tasks", response_model=JobOut, status_code=202, tags=["requirements"])
-def create_requirement_quality_tasks(project_id: str, ref: str, svc: AnalysisService = Svc):
-    """Create the quality-engineering (testing) Task tickets of a requirement from its architect inputs and its tasks. Idempotent.
-    Poll `GET /api/jobs/{id}`."""
-    return JobOut.of(svc.start_quality_tasks(project_id, ref))
+@router.get("/projects/{project_id}/requirements/{ref}/test-cases", tags=["test-cases"])
+def get_test_cases(project_id: str, ref: str, svc: AnalysisService = Svc) -> dict:
+    """The test cases of a requirement with the result of their last execution, how the test analysis agent designed them (`analysis`: summary, impact on
+    earlier cases, warnings, open questions) and whether that is out of date (`stale`)."""
+    return camelize(svc.test_case_overview(project_id, ref))
+
+
+@router.post("/projects/{project_id}/requirements/{ref}/test-cases/design", response_model=JobOut, status_code=202, tags=["test-cases"])
+def design_test_cases(project_id: str, ref: str, svc: AnalysisService = Svc):
+    """(Re)design the test cases with the test analysis agent (calls an LLM), from the requirement, the architecture (architect inputs, change plan, diagrams,
+    impact) and the testing standards. Existing cases are updated, kept or retired, and the quality-engineering tickets that automate them follow (tickets
+    somebody started, assigned or edited are kept). Poll `GET /api/jobs/{id}`."""
+    return JobOut.of(svc.start_design_test_cases(project_id, ref))
+
+
+@router.post("/projects/{project_id}/requirements/{ref}/test-cases/run", response_model=JobOut, status_code=202, tags=["test-cases"])
+def run_test_cases(project_id: str, ref: str, body: RunTestCasesIn | None = None, svc: AnalysisService = Svc):
+    """Run the automated tests whose name carries the id of a test case, in the project's repositories (`caseIds` limits it to some cases). Executes repository
+    code on the server: 400 unless `RA_TEST_EXECUTION_ENABLED` is set. Poll `GET /api/jobs/{id}`; the results are saved on the cases."""
+    return JobOut.of(svc.start_run_test_cases(project_id, ref, body.case_ids if body else None))
+
+
+@router.get("/projects/{project_id}/requirements/{ref}/test-cases/data.csv", tags=["test-cases"])
+def export_test_data(project_id: str, ref: str, svc: AnalysisService = Svc):
+    """The test data of the requirement's test cases as CSV, one row per data set."""
+    return Response(svc.test_data_csv(project_id, ref), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="test-data.csv"'})
 
 
 @router.delete("/projects/{project_id}/requirements/{ref}/plan", status_code=204, tags=["impact"])

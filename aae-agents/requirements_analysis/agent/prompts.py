@@ -271,26 +271,3 @@ TASKS_USER = """# Requirement{ext}: {title}
 {drafts}
 
 Write the implementation tasks and call the tool `submit_tasks`."""
-
-QE_SYSTEM = """You are a senior quality engineer planning the TESTING WORK of one requirement. You are given the requirement, its acceptance criteria, \
-the architect's inputs (decisions, constraints, rationale, stacks) and its implementation tasks.
-
-Rules:
-- Produce quality-engineering tasks, each a piece of testing work a coding agent can do: unit tests of the logic, integration/contract tests of the \
-interfaces named by the tasks, end-to-end checks of the acceptance criteria, and tests for every architect constraint (security, performance, resilience, \
-compliance) that can be verified. Cover each implementation task; do not repeat the implementation.
-- Title every task "Test: <what is tested>". The description says what to verify, with which data, and at which level (unit / integration / contract / e2e / non-functional).
-- The architect's inputs are AUTHORITATIVE: derive tests from the decisions and constraints, not from your own design ideas.
-- est_coding_tokens: output tokens a coding agent needs to write the tests. layers: leave empty.
-Always answer by calling the provided tool exactly once."""
-
-QE_USER = """# Requirement{ext}: {title}
-{statement}
-
-# Acceptance criteria
-{criteria}
-
-{architect}# Implementation tasks
-{tasks}
-
-Write the quality-engineering tasks and call the tool `submit_tasks`."""

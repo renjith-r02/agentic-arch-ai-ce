@@ -44,7 +44,7 @@ aae start --open         # starts FalkorDB and the AAE server, opens http://127.
 ```
   ✓ FalkorDB started on port 6379
   ✓ AAE server started
-  ✓ knowledge base: 87 chunks
+  ✓ knowledge base: 99 chunks
   ✓ LLM key: anthropic
   ✓ CodeGraphContext: installed (only needed to scan repositories)
 
@@ -86,6 +86,8 @@ Settings are read from `~/.aae/.env` (`aae init` writes a commented template); r
 | `RA_QDRANT_PATH` | `~/.aae/qdrant` | The embedded Qdrant store. |
 | `RA_QDRANT_URL` | (unset) | Use a Qdrant server instead of the embedded store, e.g. `http://localhost:6333`. |
 | `RA_FALKORDB_PORT` | `6379` | Port of the embedded FalkorDB. If a FalkorDB already answers there, `aae start` uses it. |
+| `RA_TEST_EXECUTION_ENABLED` | `false` | `true` lets *Run test cases* execute the code of your registered repositories on this machine, without a sandbox. |
+| `RA_TEST_TIMEOUT_SECONDS` | `600` | Limit for each test tool in a repository. |
 | `RA_CGC_COMMAND` | `cgc` | The CodeGraphContext executable. |
 | `AAE_PORT` / `AAE_HOST` | `8100` / `127.0.0.1` | Where the UI, API and MCP are served (environment variables, e.g. `AAE_PORT=8200 aae start`). |
 | `AAE_HOME` | `~/.aae` | Where everything is stored (environment variable). |
@@ -104,6 +106,8 @@ or put `{"mcpServers": {"aae": {"type": "http", "url": "http://127.0.0.1:8100/mc
 **Settings → Coding agents** generates the instruction file (`CLAUDE.md`, `AGENTS.md` …) and the MCP configuration for a project and repository. See *Implementing a whole requirement with a coding agent* below.
 
 ## The knowledge base
+Besides the references below, `aae ingest` loads the testing reference of the test analysis agent (12 chunks). If you ingested before it was added, run `aae ingest` again.
+
 The analysis agent retrieves from 87 chunks of six business-analysis references (an effort/impact matrix, BABOK v2.0, IBM *Get It Right*, the IIBA standard, MoSCoW, Wiegers'
 *Prioritizing Requirements*). They ship as one Markdown file, `aae-agents/requirements_analysis/knowledge/ra_knowledge_base.md`, with each chunk's metadata in a `<!-- chunk {...} -->` marker.
 `aae ingest` embeds it locally into the Qdrant collection `ra_knowledge`. To change what the agent knows, edit the text of a chunk (keep the marker lines) and run `aae ingest --recreate`.
@@ -224,6 +228,26 @@ Creates and cancels customer baskets. Operations: create order, cancel basket. M
   conventions, paths and annotations, so unconventional code lands in *other*. Scores are calibrated on one real project: tune `minRelevance` for yours.
 API: `GET /api/projects/{id}/requirements/{ref}/related-code`, `…/code/classes`, `…/code/classes/requirements?name=`, `…/traceability`, `POST …/repositories/{rid}/purposes/describe|refine`;
 MCP: `find_related_code`, `find_requirements_for_class`, `get_traceability`, `list_classes_by_purpose`, `refine_class_purposes`.
+
+## Test analysis agent (`requirements_analysis/test_analysis/`)
+Designs the test cases of a requirement and runs them. Its own module, like the repository analysis agent: `knowledge.py` (the testing reference), `prompts.py`, `design.py` (merging with the
+existing cases), `render.py` (text and CSV), `execution.py`, tied together by `agent.py` (`TestAnalysisAgent`). Its LLM is the one mapped to the *Test Analysis Agent* in Settings.
+
+- **Inputs:** the requirement with its acceptance criteria and tasks, the architect inputs, the change plan, the architecture diagrams and the impact analysis (when they exist), the published **testing standards** that apply to the
+  project, and guidance retrieved from `requirements_analysis/knowledge/test_analysis_agent_open_sources_reference.md` (ISTQB-based, open sources). `aae ingest` adds that document to the knowledge base, one chunk
+  per subsection; until then the agent reads the file itself.
+- **Output:** each case has a path (positive / negative / edge), level, priority, preconditions, steps, expected results, techniques, coverage items and test data (CSV export). A criterion without a
+  case gets a placeholder and a warning.
+- **When:** every requirement analysis designs the cases (**one more LLM call per requirement**; if it fails, the requirement gets one `Verify: <criterion>` placeholder per criterion). *Create test cases* in
+  the Quality Engineering section does it again from the architecture: each existing case is updated, kept or retired with a reason, and ids stay stable. The section says when the requirement, the architect
+  inputs or the architecture changed since.
+- **Quality-engineering tasks** come from the same step, without another LLM call: one Task ticket per test level (unit, integration, contract, end-to-end, non-functional) holding the full cases to automate.
+  Running it again updates the tickets nobody has touched; one that was started, assigned, edited or commented is kept, and new or changed cases go to a follow-up ticket.
+- **Running them:** a test belongs to a case when its **name carries the id**: `def test_tc_aae_01_pays()` (pytest, run with the repository's `.venv`) or `it('TC-AAE-01 pays')` (Vitest from its `node_modules`).
+  Results (passed, failed, error, skipped, not implemented) are saved on the cases. This **executes the code of the registered repositories** on the AAE machine, without a sandbox, so it is **off by default**: set
+  `RA_TEST_EXECUTION_ENABLED=true` only when you trust them. The tests do not get AAE's API keys in their environment; `RA_TEST_TIMEOUT_SECONDS` (600) limits each tool.
+
+API: `GET /api/projects/{id}/requirements/{ref}/test-cases`, `POST …/test-cases/design|run`, `GET …/test-cases/data.csv`; MCP: `get_test_cases`, `design_test_cases`, `run_test_cases`.
 
 ## Repositories and the code graph
 A project owns repositories (local folders or git URLs). Onboarding a repository writes a `.aae-repo.config` (JSON with the project id from
@@ -368,6 +392,10 @@ Security, Coding (per technology: Python, Spring Boot, Java, Unix, plus any you 
 database (`~/.aae/data/aae.db`, seeded on first start). Each standard has versions (published, plus at most one working draft), rules
 (Required / Recommended / Optional), metadata and notes; publishing bumps the version. Published standards feed the project onboarding
 "Apply standards" step and the MCP tools `list_standards` / `get_standard`.
+
+**Default standards.** The first start on an empty database creates the starter standards and adds every `<TECHNOLOGY>_CODING_STANDARDS.md` in `aae-agents/requirements_analysis/knowledge/standards/` (Python, React, React Native;
+other folder: `RA_STANDARDS_DIR`). Each section becomes a rule of that technology's coding, security, architecture or testing standard, published right away. This uses no LLM. To ship another technology, add a
+file named like that before the first start. A database that already has standards is never changed: import documents there on the *Standards* page.
 
 **Standards per technology.** All four categories (coding, security, architecture, testing) can be set at the programming level: besides the *General*
 standard of a category, add one per technology (*Standards* page → category → **Add technology**, e.g. `security-python`, `testing-react`; MCP `create_standard(category, tech_stack)`).

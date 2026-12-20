@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const svc = vi.hoisted(() => ({
   get: vi.fn(), getImpact: vi.fn(), runImpact: vi.fn(), getPlan: vi.fn(), runPlan: vi.fn(), deletePlan: vi.fn(), getJob: vi.fn(), getDiagrams: vi.fn(), getArchitectInputs: vi.fn(),
-  saveArchitectInputs: vi.fn(), regenerateDiagrams: vi.fn(), getBrief: vi.fn(), briefVersions: vi.fn(), saveBrief: vi.fn(), qualityTasks: vi.fn(), generateTasks: vi.fn(), createQualityTasks: vi.fn(), setStatus: vi.fn(), assign: vi.fn(),
+  saveArchitectInputs: vi.fn(), regenerateDiagrams: vi.fn(), getBrief: vi.fn(), briefVersions: vi.fn(), saveBrief: vi.fn(), qualityTasks: vi.fn(), testCases: vi.fn(), designTestCases: vi.fn(), runTestCases: vi.fn(), generateTasks: vi.fn(), setStatus: vi.fn(), assign: vi.fn(),
 }));
 const repo = vi.hoisted(() => ({ relatedCode: vi.fn() }));
 vi.mock('./MermaidDiagram', () => ({ MermaidDiagram: () => null }));
@@ -57,6 +57,7 @@ beforeEach(() => {
   svc.briefVersions.mockResolvedValue([]);
   svc.getArchitectInputs.mockResolvedValue({ decisions: '', constraints: '', rationale: '', stacks: [], updatedAt: null, updatedBy: null, revision: 0 });
   svc.qualityTasks.mockResolvedValue([]);
+  svc.testCases.mockResolvedValue(undefined);
   repo.relatedCode.mockResolvedValue({ ...related, classes: [] });
 });
 
@@ -144,26 +145,77 @@ describe('Create tasks from the architecture', () => {
   });
 });
 
-describe('Quality engineering tasks', () => {
-  const ticket = { key: 'TSK-AAE-09', title: 'Test: gift card payment', status: 'incoming', type: 'task', labels: ['qe'] };
+describe('Test cases of the test analysis agent', () => {
+  const designed = {
+    id: 'TC-AAE-01', title: 'Refuses an expired card', criterion: 'Gift card pays the order', path: 'negative', level: 'integration', priority: 'High', tracesTo: [], preconditions: [], steps: ['Pay with GC-9'],
+    expectedResults: ['402 is returned'], postconditions: '', techniques: ['Equivalence Partitioning'], coverageItems: [],
+    testData: [{ coverageItem: 'expired', technique: 'EP', validInvalid: 'invalid', inputs: [{ name: 'code', value: 'GC-9' }], expectedOutcome: '402', source: '', notes: '' }], lastResult: null,
+  };
+  const overview = {
+    testCases: [designed], stale: true, staleReasons: ['The architect inputs changed after the test cases were designed.'], executionEnabled: false,
+    analysis: { summary: 'Covers payment.', openQuestions: ['What is the limit?'], warnings: [], impacts: [{ id: 'TC-AAE-02', title: 'Old', action: 'retired', reason: 'covered' }] },
+  };
 
-  it('lists the QE tickets and creates them from the architect inputs and tasks', async () => {
-    svc.qualityTasks.mockResolvedValueOnce([]).mockResolvedValue([ticket]);
-    svc.createQualityTasks.mockResolvedValue({ id: 'j3', status: 'queued', progress: [] });
-    svc.getJob.mockResolvedValue({ id: 'j3', status: 'succeeded', progress: ['2 quality-engineering ticket(s) created'], error: null });
+  it('shows the designed cases, why they are out of date and what is open, and designs them again', async () => {
+    svc.testCases.mockResolvedValueOnce(overview).mockResolvedValue({ ...overview, stale: false, staleReasons: [], testCases: [designed, { ...designed, id: 'TC-AAE-03' }] });
+    svc.designTestCases.mockResolvedValue({ id: 'j4', status: 'queued', progress: [] });
+    svc.getJob.mockResolvedValue({ id: 'j4', status: 'succeeded', progress: [], error: null });
     open();
-    expect(await screen.findByText('No quality-engineering tasks yet.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Create QE tasks/ }));
-    await waitFor(() => expect(svc.createQualityTasks).toHaveBeenCalledWith('aae', 'REQ-AAE-02'));
-    const table = await screen.findByRole('table', { name: 'Quality engineering tasks' }, { timeout: 5000 });
-    expect(within(table).getByRole('link', { name: 'TSK-AAE-09' })).toHaveAttribute('href', '/tickets/TSK-AAE-09');
+    const table = await screen.findByRole('table', { name: 'Test cases' });
+    expect(await within(table).findByText('invalid: code = GC-9 → 402')).toBeInTheDocument();
+    const notes = screen.getByRole('list', { name: 'Test analysis notes' });
+    ['architect inputs changed', 'What is the limit?', 'Retired TC-AAE-02'].forEach((text) => expect(notes).toHaveTextContent(text));
+    expect(screen.queryByRole('button', { name: 'Run test cases' })).not.toBeInTheDocument();  // execution is off on the server
+    fireEvent.click(screen.getByRole('button', { name: 'Create test cases' }));
+    expect(await screen.findByText('TC-AAE-03', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByText('2 test cases · 0 tasks')).toBeInTheDocument();
   });
 
-  it('cannot be created before there are implementation tasks', async () => {
-    svc.get.mockResolvedValue({ ...detail, analysis: { ...analysis, taskDetails: [] } });
+  it('runs the cases after a confirmation when the server allows it, and shows the results', async () => {
+    const lastResult = { status: 'failed', at: '', tests: [], durationSeconds: 1, message: 'limit ignored' };
+    svc.testCases.mockResolvedValueOnce({ ...overview, executionEnabled: true }).mockResolvedValue({ ...overview, executionEnabled: true, testCases: [{ ...designed, lastResult }] });
+    svc.runTestCases.mockResolvedValue({ id: 'j5', status: 'queued', progress: [] });
+    svc.getJob.mockResolvedValue({ id: 'j5', status: 'succeeded', progress: [], error: null });
     open();
-    expect(await screen.findByRole('button', { name: /Create QE tasks/ })).toBeDisabled();
-    expect(screen.getByText('Create the implementation tasks first.')).toBeInTheDocument();
+    const run = await screen.findByRole('button', { name: 'Run test cases' });
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    fireEvent.click(run);
+    expect(svc.runTestCases).not.toHaveBeenCalled();
+    fireEvent.click(run);
+    expect(await screen.findByText('Failed', {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+});
+
+describe('Quality engineering tasks', () => {
+  const ticket = { key: 'TSK-AAE-09', title: 'Test: unit tests of Pay with gift cards', status: 'incoming', type: 'task', labels: ['qe'] };
+
+  it('are created in the same step as the test cases, without an action of their own', async () => {
+    svc.qualityTasks.mockResolvedValueOnce([]).mockResolvedValue([ticket]);
+    svc.designTestCases.mockResolvedValue({ id: 'j3', status: 'queued', progress: [] });
+    svc.getJob.mockResolvedValue({ id: 'j3', status: 'succeeded', progress: [], error: null });
+    open();
+    expect(await screen.findByText(/No quality-engineering tasks yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /QE tasks/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Create test cases' }));
+    const table = await screen.findByRole('table', { name: 'Quality engineering tasks' }, { timeout: 5000 });
+    expect(within(table).getByRole('link', { name: 'TSK-AAE-09' })).toHaveAttribute('href', '/tickets/TSK-AAE-09');
+    expect(window.confirm).not.toHaveBeenCalled();  // there was nothing to replace
+  });
+
+  it('asks before tasks are rewritten, and does nothing when declined', async () => {
+    svc.qualityTasks.mockResolvedValue([ticket]);
+    vi.mocked(window.confirm).mockReturnValue(false);
+    open();
+    await screen.findByRole('table', { name: 'Quality engineering tasks' });
+    fireEvent.click(screen.getByRole('button', { name: 'Create test cases' }));
+    expect(window.confirm).toHaveBeenCalled();
+    expect(svc.designTestCases).not.toHaveBeenCalled();
+  });
+
+  it('says why the test cases or the tasks could not be loaded', async () => {
+    svc.qualityTasks.mockRejectedValue(new Error('tickets are down'));
+    open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('tickets are down');
   });
 });
 

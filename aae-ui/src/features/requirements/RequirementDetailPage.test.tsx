@@ -17,7 +17,7 @@ const plan = (overview: string) => ({
   context: { qdrantHits: 5, graphExpansions: 2 },
 });
 
-const svc = vi.hoisted(() => ({ get: vi.fn(), getImpact: vi.fn(), runImpact: vi.fn(), getPlan: vi.fn(), runPlan: vi.fn(), deletePlan: vi.fn(), getJob: vi.fn(), getDiagrams: vi.fn(), getArchitectInputs: vi.fn(), saveArchitectInputs: vi.fn(), regenerateDiagrams: vi.fn(), getBrief: vi.fn(), briefVersions: vi.fn(), saveBrief: vi.fn(), qualityTasks: vi.fn(), generateTasks: vi.fn(), createQualityTasks: vi.fn(), setStatus: vi.fn(), assign: vi.fn() }));
+const svc = vi.hoisted(() => ({ get: vi.fn(), getImpact: vi.fn(), runImpact: vi.fn(), getPlan: vi.fn(), runPlan: vi.fn(), deletePlan: vi.fn(), getJob: vi.fn(), getDiagrams: vi.fn(), getArchitectInputs: vi.fn(), saveArchitectInputs: vi.fn(), regenerateDiagrams: vi.fn(), getBrief: vi.fn(), briefVersions: vi.fn(), saveBrief: vi.fn(), qualityTasks: vi.fn(), testCases: vi.fn(), designTestCases: vi.fn(), runTestCases: vi.fn(), generateTasks: vi.fn(), setStatus: vi.fn(), assign: vi.fn() }));
 const repo = vi.hoisted(() => ({ relatedCode: vi.fn() }));
 vi.mock('@/services/repositoryService', () => ({ repositoryService: repo }));
 vi.mock('./MermaidDiagram', () => ({ MermaidDiagram: ({ source, title }: { source: string; title: string }) => <pre aria-label={`diagram ${title}`}>{source}</pre> }));
@@ -40,6 +40,7 @@ beforeEach(() => {
   svc.getBrief.mockResolvedValue(null);
   svc.briefVersions.mockResolvedValue([]);
   svc.qualityTasks.mockResolvedValue([]);
+  svc.testCases.mockResolvedValue(undefined);
   repo.relatedCode.mockResolvedValue({ requirement: { id: 'REQ-AAE-02', externalId: 'M1', title: 't', kind: 'requirement' }, classes: [] });
   HTMLElement.prototype.scrollIntoView = vi.fn();
   svc.getArchitectInputs.mockResolvedValue({ decisions: '', constraints: '', rationale: '', updatedAt: null, updatedBy: null, revision: 0 });

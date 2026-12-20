@@ -35,6 +35,13 @@ TESTING = [
     _r("UI component testing", "All reusable UI components must have corresponding UI tests using the approved test library.", REC),
     _r("Test data management", "Tests must use managed test data sets from the Test Data Service. No hardcoded credentials or sensitive data in tests."),
     _r("Test reporting and quality gates", "Test results must be published to the AAE Quality Dashboard. Builds must pass defined quality gates."),
+    # test-case design (knowledge/test_analysis_agent_open_sources_reference.md)
+    _r("Atomic, independent and deterministic test cases", "A test case verifies one behaviour, does not depend on other cases or their order, and gives the same result on every run."),
+    _r("Traceable test cases", "Every test case names the requirement or acceptance criterion it verifies; the automated test carries the test-case id in its name."),
+    _r("Observable expected results", "The expected result of a test case is specific and observable, so the test checks itself."),
+    _r("Cover positive, negative and boundary behaviour", "Test valid and invalid partitions and the boundaries of every ordered range (equivalence partitioning with boundary value analysis)."),
+    _r("Systematic techniques for rules and states", "Use decision tables when conditions interact and state-transition tests for workflows and status changes.", REC),
+    _r("Reproducible test data", "Keep valid and invalid data sets parameterised (CSV where they are exchanged) and record how they were generated, including any seed."),
 ]
 CODING: dict[str, list[Rule]] = {
     "Python": [

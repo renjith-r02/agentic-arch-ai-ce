@@ -132,7 +132,7 @@ def test_aa_rag_suggestions_for_the_create_dialog(svc):
 
 def test_agents_can_be_assigned_tickets_like_users(st):
     names = [a.name for a in st.agents()]
-    assert "Code Generation Agent" in names and len(names) == 8 and all(a.enabled for a in st.agents())
+    assert "Code Generation Agent" in names and "Test Analysis Agent" in names and len(names) == 9 and all(a.enabled for a in st.agents())
     t = st.create("aae", type="task", title="Implement", assignee="bob")
     assert (t.assignee, t.assignee_type) == ("bob", "user")
     t = st.update("aae", t.key, actor="ann", assignee="code-generation")  # an agent id resolves to the agent

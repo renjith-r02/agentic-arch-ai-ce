@@ -1,5 +1,5 @@
 import { requirementDetails } from '@/data/mockData';
-import type { RequirementStatus, AddRequirementRequest, ArchitectureView, CombineDiagramsRequest, AnalysisJob, ArchitectInputs, ProjectArchitectInputs, BriefMeta, ImplementationBrief, ChangePlan, DiagramSet, RequirementDiagrams, ImpactAnalysis, AnalysisRequest, AnalysisRunInfo, PriorityAdjustment, Requirement, RequirementDetail, RequirementSummary , Ticket} from '@/types';
+import type { RequirementStatus, AddRequirementRequest, ArchitectureView, CombineDiagramsRequest, AnalysisJob, ArchitectInputs, ProjectArchitectInputs, BriefMeta, ImplementationBrief, ChangePlan, DiagramSet, RequirementDiagrams, ImpactAnalysis, AnalysisRequest, AnalysisRunInfo, PriorityAdjustment, Requirement, RequirementDetail, RequirementSummary, TestCaseOverview, Ticket} from '@/types';
 import { ApiError, api, clone, delay } from './http';
 
 const base = (projectId: string) => `/projects/${encodeURIComponent(projectId)}`;
@@ -138,13 +138,21 @@ export const requirementsService = {
   generateTasks(projectId: string, ref: string): Promise<AnalysisJob> {
     return api<AnalysisJob>(`${base(projectId)}/requirements/${encodeURIComponent(ref)}/tasks/generate`, { method: 'POST' });
   },
-  /** Create the quality-engineering (testing) tickets from the architect inputs and the tasks. Job; idempotent. */
-  createQualityTasks(projectId: string, ref: string): Promise<AnalysisJob> {
-    return api<AnalysisJob>(`${base(projectId)}/requirements/${encodeURIComponent(ref)}/quality-tasks`, { method: 'POST' });
-  },
-  /** The quality-engineering tickets of a requirement. */
+  /** The quality-engineering tickets of a requirement: one per test level, created with the test cases. */
   qualityTasks(projectId: string, ref: string): Promise<Ticket[]> {
     return api<Ticket[]>(`${base(projectId)}/requirements/${encodeURIComponent(ref)}/quality-tasks`);
+  },
+  /** The test cases in full, with their last results and how the test analysis agent designed them. */
+  testCases(projectId: string, ref: string): Promise<TestCaseOverview> {
+    return api<TestCaseOverview>(`${base(projectId)}/requirements/${encodeURIComponent(ref)}/test-cases`);
+  },
+  /** Create the test cases from the requirement and its architecture, and the tickets that automate them. Existing cases are updated, kept or retired. Job. */
+  designTestCases(projectId: string, ref: string): Promise<AnalysisJob> {
+    return api<AnalysisJob>(`${base(projectId)}/requirements/${encodeURIComponent(ref)}/test-cases/design`, { method: 'POST' });
+  },
+  /** Run the automated tests that carry the test-case ids in the project's repositories. Job; the server must allow it. */
+  runTestCases(projectId: string, ref: string): Promise<AnalysisJob> {
+    return api<AnalysisJob>(`${base(projectId)}/requirements/${encodeURIComponent(ref)}/test-cases/run`, { method: 'POST' });
   },
   getJob(jobId: string): Promise<AnalysisJob> {
     return api<AnalysisJob>(`/jobs/${encodeURIComponent(jobId)}`);

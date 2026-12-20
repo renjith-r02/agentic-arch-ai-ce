@@ -1,6 +1,6 @@
-"""LLM-written tasks of a requirement: implementation tasks from the architecture, and quality-engineering tasks.
+"""LLM-written implementation tasks of a requirement, from its architecture.
 
-Both generators only build the prompt and validate the answer; saving the tasks and creating their tickets is the job of
+The generator only builds the prompt and validates the answer; saving the tasks and creating their tickets is the job of
 `task_workflow`.
 """
 
@@ -87,31 +87,5 @@ def generate_tasks(
         GeneratedTasks,
         _TOOL,
         "Submit the implementation tasks of the requirement.",
-    )
-    return _clean(result)
-
-
-def generate_quality_tasks(
-    llm: StructuredLLM, req: BusinessRequirement, inputs: Mapping[str, Any] | None
-) -> list[SubTask]:
-    """Write the quality-engineering (testing) tasks of `req` from the architect's inputs and its implementation tasks.
-
-    Raises:
-        NoTasksError: The model returned no usable task.
-    """
-    tasks = _bullets(
-        [f"{t.id + ': ' if t.id else ''}{t.title}: {t.description}" for t in req.tasks], "(none)"
-    )
-    user = prompts.QE_USER.format(
-        **_requirement_fields(req),
-        architect=architect_inputs.architect_section(inputs),
-        tasks=tasks,
-    )
-    result = llm.generate(
-        prompts.QE_SYSTEM,
-        user,
-        GeneratedTasks,
-        _TOOL,
-        "Submit the quality-engineering tasks of the requirement.",
     )
     return _clean(result)

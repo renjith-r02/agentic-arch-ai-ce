@@ -24,6 +24,8 @@ from .repository_analysis.agent import RepositoryAnalysisAgent
 from .repository_analysis.change_plan import to_markdown as plan_markdown
 from .repository_analysis.matching import MatchError
 from .repository_analysis.purpose_index import ClassPurposeIndex
+from .test_analysis.agent import TestAnalysisAgent
+from .test_analysis.render import case_content, case_lines
 from .briefs import BriefRecord, BriefStore, build_content, content_hash, current_revisions, render_markdown, render_prompt, standards_for, MAX_SNIPPETS, MAX_SNIPPET_CHARS
 from .attachments import AGENT_MAX_DIMENSION, Attachment, AttachmentError, AttachmentNotFound, AttachmentStore, for_agent
 from .architecture import ViewRecord, ViewStore, compose
@@ -40,8 +42,10 @@ from .architect_inputs import architect_text, clean_stacks
 from .errors import Conflict, NotFound, ServiceError, Unavailable  # noqa: F401 -- re-exported: the API imports them from here
 from .tags import task_layer_tags
 from .task_workflow import TaskWorkflow
+from .test_case_workflow import TestCaseWorkflow
 from .ticket_analysis import TicketAnalysisWorkflow
 from .coding_agents import CodingAgents
+from .quality_tickets import QualityTickets
 from .requirement_work import RequirementWork
 
 
@@ -58,7 +62,7 @@ class Job(BaseModel):
     run_id: str | None = None
     error: str | None = None
     mode: str = "document"
-    kind: str = "analysis"  # analysis | scan | impact | change-plan | diagram | architecture | purposes
+    kind: str = "analysis"  # analysis | scan | impact | change-plan | diagram | architecture | purposes | tasks | test-cases | test-run
     repository_id: str | None = None
     analyze_impact: bool = False
     requirement_ref: str | None = None
@@ -79,7 +83,7 @@ class AnalysisService:
         self.kb = knowledge or KnowledgeStore(client)
         self.results = results or ResultStore(client)
         self.projects = projects or ProjectStore()
-        self.standards = standards or StandardsStore()
+        self.standards = standards or StandardsStore(default_documents=settings.standards_dir)
         if repos is None:  # real wiring: scans also index the code into Qdrant for semantic impact analysis
             code_index = code_index or CodeIndex(client or make_client(), LazyEmbedder())
             purposes = purposes or ClassPurposeIndex(client or make_client(), LazyEmbedder())
@@ -90,6 +94,8 @@ class AnalysisService:
         # the repository analysis agent (its own module): class purposes, requirement <-> class matching, impact, change plans
         self.repo_agent = RepositoryAnalysisAgent(self.repos, self.results, self.standards, self.code_index, self.purposes)
         self.impact, self.changes = self.repo_agent.impact, self.repo_agent.changes
+        # the test analysis agent (its own module): test-case design, impact on existing cases, test data, execution
+        self.test_agent = TestAnalysisAgent(self.kb, self.standards, self.repos.store)
         self.diagram_generator = DiagramGenerator()
         self.briefs = briefs or BriefStore()
         self.views = views or ViewStore()
@@ -100,6 +106,8 @@ class AnalysisService:
         self._lock = threading.Lock()
         self._project_locks: dict[str, threading.Lock] = {}
         self.task_workflow = TaskWorkflow(self)
+        self.quality_tickets = QualityTickets(self)
+        self.test_case_workflow = TestCaseWorkflow(self)
         self.ticket_analysis = TicketAnalysisWorkflow(self)
         self.coding_agents = CodingAgents(self)
         self.requirement_work = RequirementWork(self)
@@ -169,7 +177,8 @@ class AnalysisService:
 
     def _agent(self, job: Job, llm: StructuredLLM) -> RequirementsAnalysisAgent:
         return RequirementsAnalysisAgent(llm, self.kb, progress=job.progress.append,
-                                         new_id=lambda kind: self.projects.next_ref(job.project_id, self.REF_KINDS[kind]))
+                                         new_id=lambda kind: self.projects.next_ref(job.project_id, self.REF_KINDS[kind]),
+                                         design_tests=self.test_case_workflow.designer(job.project_id, llm, job.progress.append))
 
     def new_job(self, project_id: str, **fields: object) -> Job:
         """A queued job (not yet running) for a project; `submit_job` registers and starts it."""
@@ -186,9 +195,21 @@ class AnalysisService:
         """Write the implementation tasks of a requirement from its architecture (inputs, change plan, diagrams); poll the job."""
         return self.task_workflow.start_generate(project_id, ref, provider=provider, model=model)
 
-    def start_quality_tasks(self, project_id: str, ref: str, provider: str | None = None, model: str | None = None) -> Job:
-        """Create the quality-engineering tasks of a requirement from its architect inputs and tasks; poll the job."""
-        return self.task_workflow.start_quality(project_id, ref, provider=provider, model=model)
+    def test_case_overview(self, project_id: str, ref: str) -> dict:
+        """The test cases of a requirement with their last results, how they were designed and whether that is out of date."""
+        return self.test_case_workflow.overview(project_id, ref)
+
+    def test_data_csv(self, project_id: str, ref: str) -> str:
+        """The test data of a requirement's test cases as CSV."""
+        return self.test_case_workflow.data_csv(project_id, ref)
+
+    def start_design_test_cases(self, project_id: str, ref: str, provider: str | None = None, model: str | None = None) -> Job:
+        """(Re)design the test cases of a requirement from its requirement and architecture inputs, and bring its quality-engineering tickets in line; poll the job."""
+        return self.test_case_workflow.start_design(project_id, ref, provider=provider, model=model)
+
+    def start_run_test_cases(self, project_id: str, ref: str, case_ids: list[str] | None = None) -> Job:
+        """Run the automated tests that carry the test-case ids in the project's repositories (needs RA_TEST_EXECUTION_ENABLED); poll the job."""
+        return self.test_case_workflow.start_run(project_id, ref, case_ids)
 
     def start_ticket_analysis(self, project_id: str, key: str, provider: str | None = None, model: str | None = None) -> Job:
         """Analyze a Task or Bug ticket (what implementing it would change) and SAVE the result on the ticket; poll the job."""
@@ -230,7 +251,8 @@ class AnalysisService:
 
     def list_quality_tasks(self, project_id: str, ref: str) -> list[Ticket]:
         """The quality-engineering Task tickets of a requirement."""
-        return self.task_workflow.list_quality(project_id, ref)
+        _, br = self._find_requirement(project_id, ref)
+        return self.quality_tickets.of_requirement(project_id, br.id)
 
     def _project_lock(self, project_id: str) -> threading.Lock:
         with self._lock:
@@ -844,7 +866,7 @@ class AnalysisService:
         reasons: list[str] = []
         if rec is not None:
             cur, then = current_revisions(run, br.id, self._assets_digest(project_id, run, br.id)), rec.based_on
-            labels = {"plan": "the change plan", "diagrams": "the architecture diagrams", "inputs": "the architect inputs", "impact": "the impact analysis", "reqs": "the requirement", "assets": "the attached images"}
+            labels = {"plan": "the change plan", "diagrams": "the architecture diagrams", "inputs": "the architect inputs", "impact": "the impact analysis", "reqs": "the requirement", "assets": "the attached images", "tests": "the test cases"}
             reasons = [f"{labels[k].capitalize()} changed after this brief was saved." for k in labels if cur.get(k) != then.get(k)]
             if latest and rec.version != latest.version:
                 reasons.insert(0, f"A newer version (v{latest.version}) exists.")
@@ -1016,7 +1038,7 @@ class AnalysisService:
         if br.tasks:
             md += ["**Tasks**", ""] + [f"- {(t.id + ': ') if t.id else ''}**{t.title}**: {t.description}" for t in br.tasks] + [""]
         if br.test_cases:
-            md += ["**Test cases**", ""] + [f"- {c.id}: {c.title}" for c in br.test_cases] + [""]
+            md += ["**Test cases**", ""] + [line for c in br.test_cases for line in (f"- {c.id}: {c.title}", *case_lines(case_content(c)))] + [""]
         if brief is not None:
             if status["stale"]:
                 md += ["> **Out of date:** " + " ".join(status["reasons"]) + " Re-analyse the requirement to refresh the brief.", ""]

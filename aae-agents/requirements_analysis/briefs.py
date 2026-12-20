@@ -11,6 +11,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from .test_analysis.render import case_content, case_lines
+
 from .agent.models import AnalysisRun, BusinessRequirement, now
 from .config import settings
 from .db import connect
@@ -111,7 +113,8 @@ def current_revisions(run: AnalysisRun, br_id: str, assets: str | None = None) -
     plan, diagrams, inputs, impact = run.plans.get(br_id), run.diagrams.get(br_id), run.inputs_for(br_id) or None, run.impacts.get(br_id)
     req_digest = hashlib.sha1(json.dumps([br.id, br.effective_priority, br.moscow, br.statement, [t.title for t in br.tasks]] if br else []).encode()).hexdigest()[:10]
     return {"plan": (plan or {}).get("revision"), "diagrams": (diagrams or {}).get("generated_at"), "inputs": (inputs or {}).get("revision"),
-            "impact": impact.generated_at if impact else None, "reqs": req_digest, **({"assets": assets} if assets else {})}
+            "impact": impact.generated_at if impact else None, "reqs": req_digest, **({"assets": assets} if assets else {}),
+            **({"tests": tests["revision"]} if (tests := run.test_analyses.get(br_id)) else {})}
 
 
 def standards_for(standards: StandardsStore, repos: list[Repository], extra_stacks: list[str] | None = None) -> list[dict]:
@@ -146,7 +149,7 @@ def build_content(*, project_id: str, project_name: str, run: AnalysisRun, br: B
                         "statement": br.statement, "module": br.module, "sub_module": br.sub_module, "moscow": br.moscow, "priority": br.effective_priority,
                         "impact": br.impact, "acceptance_criteria": br.acceptance_criteria,
                         "tasks": [{**({"id": t.id} if t.id else {}), "title": t.title, "description": t.description, "est_coding_tokens": t.est_coding_tokens} for t in br.tasks],
-                        **({"test_cases": [{"id": c.id, "title": c.title} for c in br.test_cases]} if br.test_cases else {})},
+                        **({"test_cases": [case_content(c) for c in br.test_cases]} if br.test_cases else {})},
         "architect_inputs": {k: v for k, v in run.inputs_for(br.id).items() if k in ("decisions", "constraints", "rationale", "updated_by") or (k == "stacks" and v)},
         "change_plan": {k: v for k, v in (run.plans.get(br.id) or {}).items() if k not in ("similar_requirements", "impacted", "context", "description", "generated_at", "revision")} or None,
         "impact": ({"risk": impact.risk, "summary": impact.summary, "endpoints": impact.endpoints, "files": impact.files, "tests_to_update": impact.tests_to_update,
@@ -178,7 +181,7 @@ def render_markdown(c: dict) -> str:
     if r["tasks"]:
         out += ["### Tasks to implement", ""] + _bullets([f"**{(t['id'] + ': ') if t.get('id') else ''}{t['title']}** (~{t['est_coding_tokens']:,} tokens): {t['description']}" for t in r["tasks"]])
     if r.get("test_cases"):
-        out += ["### Test cases", ""] + _bullets([f"**{c['id']}**: {c['title']}" for c in r["test_cases"]])
+        out += ["### Test cases", ""] + [line for c in r["test_cases"] for line in (f"- **{c['id']}**: {c['title']}", *case_lines(c))] + [""]
     a = c["architect_inputs"]
     if any(a.get(k) for k in ("decisions", "constraints", "rationale", "stacks")):
         out += ["## 2. Architect inputs (binding)", ""]

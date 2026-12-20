@@ -312,6 +312,32 @@ def build_server() -> MCPServer:
         return service().requirement_work_package(project_id, requirement_id)
 
     @mcp.tool()
+    def get_test_cases(project_id: str, requirement_id: str) -> dict:
+        """The test cases of a requirement in full (steps, test data, expected results, techniques, last result), how the test analysis agent designed them (`analysis`)
+        and whether that is out of date (`stale`). Automate a case by putting its id in the name of the test: `def test_tc_aae_01_...` (pytest), `it('TC-AAE-01 ...')` (Vitest)."""
+        return service().test_case_overview(project_id, requirement_id)
+
+    @mcp.tool()
+    def design_test_cases(project_id: str, requirement_id: str, timeout_seconds: int = 600) -> dict:
+        """(Re)design the test cases of a requirement with the test analysis agent, from the requirement, its architecture (architect inputs, change plan, diagrams) and the testing standards.
+        Existing cases are updated, kept or retired, and the quality-engineering tickets (one per test level) follow. Returns the same as get_test_cases. CALLS AN LLM AND COSTS MONEY: get_test_cases returns the saved ones."""
+        svc = service()
+        job = svc.wait(svc.start_design_test_cases(project_id, requirement_id).id, timeout_seconds)
+        if job.status != "succeeded":
+            raise ValueError(job.error or f"the design did not finish ({job.status})")
+        return svc.test_case_overview(project_id, requirement_id)
+
+    @mcp.tool()
+    def run_test_cases(project_id: str, requirement_id: str, case_ids: list[str] | None = None, timeout_seconds: int = 900) -> dict:
+        """Run the automated tests whose name carries the id of a test case, in the project's repositories, and save the results on the cases (`case_ids` empty = all).
+        EXECUTES THE REPOSITORIES' CODE on the AAE machine: refused unless RA_TEST_EXECUTION_ENABLED is set there."""
+        svc = service()
+        job = svc.wait(svc.start_run_test_cases(project_id, requirement_id, case_ids).id, timeout_seconds)
+        if job.status != "succeeded":
+            raise ValueError(job.error or f"the run did not finish ({job.status})")
+        return {**(job.result or {}), "log": job.progress}
+
+    @mcp.tool()
     def complete_requirement_tasks(project_id: str, requirement_id: str, keys: list[str], by: str = "mcp-user", comment: str = "") -> dict:
         """Mark the finished tasks of a requirement as done (`keys` = their ticket keys; only tickets of this requirement can be named). Call it as soon as a task's
         code and tests are done. The result lists `completed`, `already_done` and `failed`, the `progress`, and `requirement_ready` = true when every task is

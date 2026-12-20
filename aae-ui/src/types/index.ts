@@ -334,8 +334,8 @@ export interface Requirement {
   effortTokens: number;
   quadrantLabel: string;
   taskDetails: SubTaskDetail[];
-  /** TC-<acronym>-01: one per acceptance criterion. */
-  testCases?: Array<{ id: string; title: string; criterion: string }>;
+  /** TC-<acronym>-01: at least one per acceptance criterion. `requirementsService.testCases` returns them in full. */
+  testCases?: Array<{ id: string; title: string; criterion: string; path?: TestCaseDetail['path']; level?: string }>;
   impactRationale: string;
   priorityRationale: string;
   agentPriority: Level;
@@ -345,6 +345,40 @@ export interface Requirement {
   overridden: boolean;
   qualityIssues: string[];
   history: PriorityChange[];
+}
+
+export type TestCaseStatus = 'passed' | 'failed' | 'error' | 'skipped' | 'not_implemented';
+
+/** A test case designed by the test analysis agent. Placeholders (one per criterion) have no steps, data or expected results. */
+export interface TestCaseDetail {
+  id: string;
+  title: string;
+  criterion: string;
+  path: 'positive' | 'negative' | 'edge';
+  level: string;
+  priority: Level;
+  tracesTo: string[];
+  preconditions: string[];
+  steps: string[];
+  expectedResults: string[];
+  postconditions: string;
+  techniques: string[];
+  coverageItems: string[];
+  testData: Array<{ coverageItem: string; technique: string; validInvalid: 'valid' | 'invalid'; inputs: Array<{ name: string; value: string }>; expectedOutcome: string; source: string; notes: string }>;
+  lastResult: { status: TestCaseStatus; at: string; tests: string[]; durationSeconds: number; message: string } | null;
+}
+
+export interface TestCaseOverview {
+  testCases: TestCaseDetail[];
+  analysis: {
+    summary: string;
+    openQuestions: string[];
+    warnings: string[];
+    impacts: Array<{ id: string; title: string; action: 'new' | 'updated' | 'unchanged' | 'retired'; reason: string }>;
+  } | null;
+  stale: boolean;
+  staleReasons: string[];
+  executionEnabled: boolean;
 }
 
 export interface RequirementSummary {
@@ -383,7 +417,7 @@ export interface AnalysisJob {
   progress: string[];
   runId: string | null;
   error: string | null;
-  kind?: 'analysis' | 'scan' | 'impact' | 'change-plan' | 'diagram' | 'architecture' | 'tasks' | 'quality-tasks';
+  kind?: 'analysis' | 'scan' | 'impact' | 'change-plan' | 'diagram' | 'architecture' | 'tasks' | 'test-cases' | 'test-run';
   result?: ({ plan: ChangePlan; markdown: string } & ArchitectureView) | null;
   repositoryId?: string | null;
   requirementRef?: string | null;

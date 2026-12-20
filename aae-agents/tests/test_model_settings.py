@@ -56,7 +56,7 @@ def test_default_model_embedding_and_agent_mapping_need_keys(ms):
     ms.set_assignment("requirements-analyst", "gemini", "gemini-2.5-flash", by="alex")
     ms.set_assignment("impact-analyst", "anthropic")
     assert ms.assignment("requirements-analyst") == ("gemini", "gemini-2.5-flash") and ms.assignment("impact-analyst") == ("anthropic", "claude-sonnet-5-5")
-    assert ms.assignment("architecture-agent") == (None, None) and [a["provider"] for a in ms.assignments()] == ["gemini", "anthropic", None]
+    assert ms.assignment("architecture-agent") == (None, None) and [a["provider"] for a in ms.assignments()] == ["gemini", "anthropic", None, None]
     ms.set_assignment("impact-analyst", None)
     assert ms.assignment("impact-analyst") == (None, None)
     with pytest.raises(SettingsError, match="role"):
