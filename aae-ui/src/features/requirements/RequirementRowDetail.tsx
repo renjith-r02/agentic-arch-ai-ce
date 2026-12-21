@@ -113,7 +113,7 @@ export function RequirementRowDetail({ req, projectId, onChanged }: { req: Requi
           <div>
             <dt>Module</dt>
             <dd>
-              {req.module} / {req.subModule}
+              {[req.module, req.subModule].filter(Boolean).join(' / ') || '—'}
             </dd>
           </div>
           <div>
@@ -122,6 +122,7 @@ export function RequirementRowDetail({ req, projectId, onChanged }: { req: Requi
               <Avatar name={req.owner} size="sm" tone="blue" /> {req.owner}
             </dd>
           </div>
+          {req.imported ? null : <>
           <div>
             <dt>Effort</dt>
             <dd>
@@ -134,6 +135,7 @@ export function RequirementRowDetail({ req, projectId, onChanged }: { req: Requi
               {req.impact} — {req.impactRationale}
             </dd>
           </div>
+          </>}
         </dl>
         <Link to={`/requirements/${encodeURIComponent(req.id)}`} className={styles.specLink}>
           Open requirement <Icon name="arrowRight" size={14} />
@@ -146,6 +148,7 @@ export function RequirementRowDetail({ req, projectId, onChanged }: { req: Requi
       </div>
 
       <div className={styles.expandRight}>
+        {req.imported ? <p className={styles.muted}>Imported as already implemented: it was not analysed, so it has no priority, scores or tasks.</p> : <>
         <PriorityEditor key={`${req.id}-${req.history.length}`} req={req} projectId={projectId} onChanged={onChanged} />
 
         <section className={styles.wiegers} aria-label="Wiegers score">
@@ -170,6 +173,7 @@ export function RequirementRowDetail({ req, projectId, onChanged }: { req: Requi
             ))}
           </dl>
         </section>
+        </>}
 
         <div className={styles.twoCol}>
           <section>

@@ -101,9 +101,9 @@ export default function RequirementsPage() {
     const term = search.trim().toLowerCase();
     const rank = (r: Requirement) => (sort.key === 'rank' ? r.rank : sort.key === 'priority' ? levelRank[r.priority] : moscowRank[r.moscow]);
     return (list.data ?? [])
-      .filter((r) => moscowFilter.has(r.moscow) && impactFilter.has(r.impact) && statusFilter.has(r.status ?? 'In Review'))
+      .filter((r) => (r.imported || (moscowFilter.has(r.moscow) && impactFilter.has(r.impact))) && statusFilter.has(r.status ?? 'In Review'))
       .filter((r) => !term || `${r.id} ${r.externalId} ${r.title}`.toLowerCase().includes(term))
-      .sort((a, b) => (sort.dir === 'desc' ? rank(b) - rank(a) : rank(a) - rank(b)) || a.id.localeCompare(b.id));
+      .sort((a, b) => Number(a.imported ?? false) - Number(b.imported ?? false) || (sort.dir === 'desc' ? rank(b) - rank(a) : rank(a) - rank(b)) || a.id.localeCompare(b.id));
   }, [list.data, search, moscowFilter, impactFilter, statusFilter, sort]);
 
 
@@ -142,6 +142,8 @@ export default function RequirementsPage() {
                   {(r.tasksTotal ?? 0) > 0 && <span className={styles.muted} title="Task tickets done"> {r.tasksDone}/{r.tasksTotal} tasks</span>}
                   {r.suggestedStatus && <span className={styles.muted} title={`The tickets suggest: ${r.suggestedStatus}`}> → {r.suggestedStatus}?</span>}
                 </td>
+                {r.imported ? <td colSpan={5} className={styles.muted}>Imported as already implemented, not scored</td> : (
+                <>
                 <td>
                   <Badge tone={moscowTone[r.moscow]}>{r.moscow}</Badge>
                 </td>
@@ -163,6 +165,8 @@ export default function RequirementsPage() {
                 <td>
                   <Badge tone="blue" title={r.quadrantLabel}>{r.quadrant}</Badge>
                 </td>
+                </>
+                )}
               </tr>
               {open && (
                 <tr id={`req-${r.id}`} className={styles.detailRow}>
@@ -178,7 +182,7 @@ export default function RequirementsPage() {
   const exportCsv = () =>
     downloadCsv(
       `${currentProject?.id ?? 'project'}-requirements.csv`,
-      rows.map((r) => ({ Rank: r.rank, ID: r.id, 'External ID': r.externalId, Status: r.status, Tasks: r.tasks.length, Title: r.title, MoSCoW: r.moscow, Priority: r.priority, Impact: r.impact, Effort: r.effort, Quadrant: r.quadrant, 'Effort (tokens)': r.effortTokens, Wiegers: r.wiegers.score, 'Human adjusted': r.overridden ? 'yes' : 'no' })),
+      rows.map((r) => ({ Rank: r.rank, ID: r.id, 'External ID': r.externalId, Status: r.status, Tasks: r.tasks.length, Title: r.title, MoSCoW: r.moscow, Priority: r.priority, Impact: r.impact, Effort: r.effort, Quadrant: r.quadrant, 'Effort (tokens)': r.effortTokens, Wiegers: r.wiegers.score, 'Human adjusted': r.overridden ? 'yes' : 'no', Imported: r.imported ? 'yes' : 'no' })),
     );
 
   if (!currentProject) return <ErrorState message={projectsError ?? 'No project selected. Create or select a project first.'} onRetry={() => void refreshProjects()} />;
@@ -199,6 +203,9 @@ export default function RequirementsPage() {
             )}
             <Link to="/requirements/new">
               <Button leftIcon="plus" disabled={!canWrite}>Add requirement</Button>
+            </Link>
+            <Link to="/requirements/import">
+              <Button leftIcon="upload" disabled={!canWrite} title="Add requirements that are already implemented">Import existing requirements</Button>
             </Link>
             <Link to="/requirements/analyze">
               <Button variant="primary" leftIcon="sparkles" disabled={!canWrite}>
@@ -298,7 +305,7 @@ export default function RequirementsPage() {
                         {(list.data?.length ?? 0) === 0 ? (
                           <>
                             No requirements analysed yet for {currentProject.name}.{' '}
-                            <Link to="/requirements/analyze">analyse a requirements document</Link> or <Link to="/requirements/new">add a requirement</Link> to get a prioritised backlog.
+                            <Link to="/requirements/analyze">analyse a requirements document</Link> or <Link to="/requirements/new">add a requirement</Link>, or <Link to="/requirements/import">import the ones that are already implemented</Link>, to get a prioritised backlog.
                           </>
                         ) : (
                           'No requirements match the current filters.'

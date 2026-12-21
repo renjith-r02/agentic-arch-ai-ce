@@ -1,5 +1,5 @@
 import { requirementDetails } from '@/data/mockData';
-import type { RequirementStatus, AddRequirementRequest, ArchitectureView, CombineDiagramsRequest, AnalysisJob, ArchitectInputs, ProjectArchitectInputs, BriefMeta, ImplementationBrief, ChangePlan, DiagramSet, RequirementDiagrams, ImpactAnalysis, AnalysisRequest, AnalysisRunInfo, PriorityAdjustment, Requirement, RequirementDetail, RequirementSummary, TestCaseOverview, Ticket} from '@/types';
+import type { RequirementStatus, AddRequirementRequest, ArchitectureView, CombineDiagramsRequest, AnalysisJob, ArchitectInputs, ProjectArchitectInputs, BriefMeta, ImplementationBrief, ChangePlan, DiagramSet, RequirementDiagrams, ImpactAnalysis, ImportFormat, AnalysisRequest, AnalysisRunInfo, PriorityAdjustment, Requirement, RequirementDetail, RequirementSummary, TestCaseOverview, Ticket} from '@/types';
 import { ApiError, api, clone, delay } from './http';
 
 const base = (projectId: string) => `/projects/${encodeURIComponent(projectId)}`;
@@ -57,6 +57,10 @@ export const requirementsService = {
   // --- analysis ---------------------------------------------------------------------
   startAnalysis(projectId: string, req: AnalysisRequest): Promise<AnalysisJob> {
     return api<AnalysisJob>(`${base(projectId)}/analyses`, { method: 'POST', body: req });
+  },
+  /** Import requirements that are already implemented: they join the backlog as Implemented, without being analysed. Job. */
+  importRequirements(projectId: string, req: { text: string; format: ImportFormat; by?: string }): Promise<AnalysisJob> {
+    return api<AnalysisJob>(`${base(projectId)}/requirements/import`, { method: 'POST', body: req });
   },
   /** Add ONE requirement: it is analysed and merged into the project's backlog. */
   addRequirement(projectId: string, req: AddRequirementRequest): Promise<AnalysisJob> {

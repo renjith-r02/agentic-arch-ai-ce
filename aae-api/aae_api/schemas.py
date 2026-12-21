@@ -131,6 +131,12 @@ class AddRequirementIn(Camel):
     model: str | None = None
 
 
+class ImportRequirementsIn(Camel):
+    text: str = Field(min_length=1, max_length=1_000_000, description="The requirements, in `format`")
+    format: Literal["document", "lines", "json", "csv"] = Field(default="document", description="document = free text, split with one LLM call; the others use no LLM")
+    by: str = Field(default="ui-user", max_length=120)
+
+
 class StackOut(Camel):
     id: str
     label: str
@@ -303,6 +309,7 @@ class RequirementOut(Camel):
     assignee_type: Literal["user", "agent"] | None = None
     tasks_done: int = 0
     tasks_total: int = 0
+    imported: bool = False  # already implemented when it was imported: never analysed, so the scores, priority and effort are only defaults
     suggested_status: str | None = None  # what the ticket progress points to; never applied automatically
 
 
@@ -331,7 +338,7 @@ def requirement_out(run: AnalysisRun, s: BusinessRequirement, position: int, pro
         agent_rank=s.llm_rank, human_priority=s.human_priority, human_rank=s.human_rank, overridden=s.overridden,
         quality_issues=s.quality_issues,
         history=[h.model_dump() for h in s.history],
-        status=s.status, assignee=s.assignee, assignee_type=s.assignee_type, status_updated_at=s.status_updated_at, status_updated_by=s.status_updated_by, status_history=[h.model_dump() for h in s.status_history],
+        status=s.status, imported=s.imported, assignee=s.assignee, assignee_type=s.assignee_type, status_updated_at=s.status_updated_at, status_updated_by=s.status_updated_by, status_history=[h.model_dump() for h in s.status_history],
         tasks_done=prog["done"] if prog else 0, tasks_total=prog["total"] if prog else 0, suggested_status=suggest(s.status, prog))
 
 
@@ -358,14 +365,15 @@ def summary_out(run: AnalysisRun | None) -> SummaryOut:
     if run is None:
         return SummaryOut(run_id=None, run_name=None, total=0, by_moscow=by, avg_wiegers=0, high_impact=0,
                           estimated_effort=0, overridden=0, last_updated=None)
-    subs = run.requirements
     by_status = {st: 0 for st in STATUSES}
+    for s in run.requirements:
+        by_status[s.status] += 1
+    subs = [s for s in run.requirements if not s.imported]  # imported ones have no scores: they only count in the total and by status
     for s in subs:
         by["Won't" if s.moscow == "Wont" else s.moscow] += 1
-        by_status[s.status] += 1
-    stamps = [run.created_at] + [h.at for s in subs for h in s.history]
+    stamps = [run.created_at] + [h.at for s in subs for h in s.history] + [s.status_updated_at for s in run.requirements if s.imported and s.status_updated_at]
     return SummaryOut(
-        run_id=run.run_id, run_name=run.name, total=len(subs), by_moscow=by, by_status=by_status,
+        run_id=run.run_id, run_name=run.name, total=len(run.requirements), by_moscow=by, by_status=by_status,
         avg_wiegers=round(sum(s.wiegers_score for s in subs) / len(subs), 2) if subs else 0,
         high_impact=sum(s.impact == "High" for s in subs), estimated_effort=sum(s.effort_tokens for s in subs),
         overridden=sum(s.overridden for s in subs), last_updated=max(stamps), summary=run.summary,

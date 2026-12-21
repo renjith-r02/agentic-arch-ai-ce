@@ -46,6 +46,7 @@ from .test_case_workflow import TestCaseWorkflow
 from .ticket_analysis import TicketAnalysisWorkflow
 from .coding_agents import CodingAgents
 from .quality_tickets import QualityTickets
+from .requirement_import import ImportFormat, RequirementImport, carry_over
 from .requirement_work import RequirementWork
 
 
@@ -62,7 +63,7 @@ class Job(BaseModel):
     run_id: str | None = None
     error: str | None = None
     mode: str = "document"
-    kind: str = "analysis"  # analysis | scan | impact | change-plan | diagram | architecture | purposes | tasks | test-cases | test-run
+    kind: str = "analysis"  # analysis | scan | impact | change-plan | diagram | architecture | purposes | tasks | test-cases | test-run | import
     repository_id: str | None = None
     analyze_impact: bool = False
     requirement_ref: str | None = None
@@ -111,6 +112,7 @@ class AnalysisService:
         self.ticket_analysis = TicketAnalysisWorkflow(self)
         self.coding_agents = CodingAgents(self)
         self.requirement_work = RequirementWork(self)
+        self.requirement_import = RequirementImport(self)
 
     # ---- LLM selection (Settings: keys, default model, per-agent mapping) ------------------------------------------
     def _default_llm(self, provider: str | None = None, model: str | None = None) -> StructuredLLM:
@@ -285,6 +287,11 @@ class AnalysisService:
                                   stakeholder=(stakeholder or "").strip() or None)
         self._pool.submit(self._execute, job, llm, None, [req], None)
         return job
+
+    def import_requirements(self, project_id: str, text: str, fmt: ImportFormat = "document", by: str = "human") -> Job:
+        """Import requirements that are already implemented: they join the backlog with the status Implemented and are not analysed; poll the job.
+        `fmt`: json, csv or lines (one per line) are read without an LLM; document takes one LLM call. Ones the backlog already has are skipped."""
+        return self.requirement_import.start(project_id, text, fmt, by=by)
 
     def _impact_safe(self, job: Job, llm: StructuredLLM, br, architect_inputs: dict | None = None):
         """Impact analysis must never fail the requirement it belongs to. The architect's inputs, if any, steer it."""
@@ -942,7 +949,11 @@ class AnalysisService:
             else:
                 run = (agent.run_document(text, name=name, project_id=job.project_id) if job.mode == "document"
                        else agent.run(requirements, name=name, project_id=job.project_id))
-                self.results.save_run(run)
+                with self._project_lock(job.project_id):  # the new run becomes the backlog: requirements imported as implemented stay in it
+                    carried = carry_over(self._latest_run(job.project_id), run)
+                    self.results.save_run(run)
+                if carried:
+                    job.progress.append(f"kept {len(carried)} imported requirement(s) that are already implemented")
                 self._ticket_tasks(job, run)
             job.run_id, job.status = run.run_id, "succeeded"
         except Exception as e:  # surfaced to the caller through the job

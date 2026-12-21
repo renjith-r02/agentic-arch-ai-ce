@@ -78,3 +78,17 @@ describe('Hide filters', () => {
     localStorage.removeItem('aae.requirements.showFilters');
   });
 });
+
+describe('Imported requirements', () => {
+  it('are offered next to the analysis, listed last whatever the sorting, and shown without scores', async () => {
+    svc.list.mockResolvedValue([row('OLD', 9, 'Implemented', { imported: true, moscow: "Won't", priority: 'High' }), row('LOW', 2, 'In Review', { priority: 'Low' })]);
+    open();
+    const old = (await screen.findByText('OLD')).closest('tr')!;
+    expect(old).toHaveTextContent('Implemented');
+    expect(old).toHaveTextContent('not scored');
+    expect(within(old).queryByText('High')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Priority' }));
+    expect(screen.getAllByText(/^Title /).map((e) => e.textContent)).toEqual(['Title LOW', 'Title OLD']);
+    expect(screen.getByRole('link', { name: 'Import existing requirements' })).toHaveAttribute('href', '/requirements/import');
+  });
+});

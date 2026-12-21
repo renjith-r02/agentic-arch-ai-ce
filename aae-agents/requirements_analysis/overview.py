@@ -25,7 +25,8 @@ def build_overview(svc: "AnalysisService") -> dict:
         runs = svc.results.list_runs(p.id)
         run = svc.results.load_run(runs[0]["run_id"], p.id) if runs else None
         subs = run.requirements if run else []
-        moscow = Counter("Won't" if s.moscow == "Wont" else s.moscow for s in subs)
+        scored = [s for s in subs if not s.imported]  # imported ones are already implemented and have no scores
+        moscow = Counter("Won't" if s.moscow == "Wont" else s.moscow for s in scored)
         moscow_total.update(moscow)
         status_counts[p.status] += 1
         stacks = {s for r in repos for s in r.stacks}
@@ -44,7 +45,7 @@ def build_overview(svc: "AnalysisService") -> dict:
                 "code_index_points": (r.summary.get("codeIndex") or {}).get("points", 0), "readiness": readiness(r)["score"]} for r in repos],
             "requirements": {
                 "total": len(subs), "by_moscow": {k: moscow.get(k, 0) for k in ("Must", "Should", "Could", "Won't")},
-                "high_impact": sum(s.impact == "High" for s in subs), "estimated_effort_tokens": sum(s.effort_tokens for s in subs),
+                "high_impact": sum(s.impact == "High" for s in scored), "estimated_effort_tokens": sum(s.effort_tokens for s in subs),
                 "analyzed": len(run.plans) if run else 0, "with_diagrams": len(run.diagrams) if run else 0, "with_impact": len(run.impacts) if run else 0,
                 "overridden": sum(s.overridden for s in subs), "run_name": run.name if run else None, "last_updated": run.created_at if run else None},
             "briefs": briefs_by_project.get(p.id, 0),

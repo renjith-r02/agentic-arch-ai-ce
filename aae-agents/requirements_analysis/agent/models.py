@@ -85,7 +85,8 @@ W_BENEFIT, W_PENALTY, W_COST, W_RISK = 2.0, 1.0, 1.0, 0.5  # Wiegers' sample spr
 
 
 def apply_wiegers(subs: "list[BusinessRequirement]") -> None:
-    """Wiegers priority = value% / (cost% * wc + risk% * wr), percentages taken over the whole set."""
+    """Wiegers priority = value% / (cost% * wc + risk% * wr), percentages taken over the whole set. Imported requirements have no scores and do not count."""
+    subs = [s for s in subs if not s.imported]
     if not subs:
         return
     value = {s.id: s.benefit * W_BENEFIT + s.penalty * W_PENALTY for s in subs}
@@ -210,6 +211,8 @@ class BusinessRequirement(BaseModel):
     status_updated_at: str | None = None
     status_updated_by: str | None = None
     status_history: list[StatusChange] = Field(default_factory=list)
+    # Imported as already implemented: it was never analysed, so its scores and priority are only the neutral defaults
+    imported: bool = False
     # Who the requirement is assigned to: a person or a coding agent. An agent works all its tasks and test cases.
     assignee: str | None = None
     assignee_type: Literal["user", "agent"] | None = None
@@ -252,9 +255,9 @@ class BusinessRequirement(BaseModel):
         return self.human_priority is not None or self.human_rank is not None
 
     def sort_key(self) -> tuple:
-        # priority level first, then rank (agent ranks are global 1..N; a human rank uses the same scale and
+        # imported (already implemented) ones come last; then priority level, then rank (agent ranks are global 1..N; a human rank uses the same scale and
         # wins ties against agent-ranked items), then id for stability
-        return (-LEVEL_ORDER[self.effective_priority], self.effective_rank,
+        return (self.imported, -LEVEL_ORDER[self.effective_priority], self.effective_rank,
                 0 if self.human_rank is not None else 1, self.id)
 
 

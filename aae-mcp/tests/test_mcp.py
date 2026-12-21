@@ -17,7 +17,7 @@ async def test_tools_listed(mcp_server):
         names = {t.name for t in (await c.list_tools()).tools}
     assert names == {"list_projects", "create_project", "analyze_requirements", "get_analysis_job",
                      "list_prioritized_requirements", "get_requirement", "adjust_requirement_priority",
-                     "export_backlog", "search_knowledge", "list_standards", "get_standard", "add_requirement", "list_repositories", "add_repository", "scan_repository", "query_code_graph", "generate_repository_markdown", "get_requirement_impact", "search_code", "analyze_requirement_changes", "get_requirement_change_plan", "save_architect_inputs", "get_project_architect_inputs", "analyze_ticket", "get_agent_requirements", "assign_requirement", "get_test_cases", "design_test_cases", "run_test_cases", "get_requirement_work", "complete_requirement_tasks", "save_project_architect_inputs", "get_requirement_diagrams", "combine_requirement_diagrams", "get_project_architecture", "get_project_deletion_preview", "delete_project", "set_requirement_status", "create_standard", "import_standard_rules", "import_standard_rules_grouped", "delete_standard_rules", "get_requirement_context", "list_requirement_attachments", "get_attachment", "add_requirement_attachment", "find_related_code", "find_requirements_for_class", "get_traceability", "list_classes_by_purpose", "refine_class_purposes", "list_agents", "create_agent", "get_agent_work", "list_tickets", "get_ticket", "create_ticket", "update_ticket", "get_implementation_brief", "list_implementation_briefs", "get_portfolio_overview"}
+                     "export_backlog", "search_knowledge", "list_standards", "get_standard", "add_requirement", "list_repositories", "add_repository", "scan_repository", "query_code_graph", "generate_repository_markdown", "get_requirement_impact", "search_code", "analyze_requirement_changes", "get_requirement_change_plan", "save_architect_inputs", "get_project_architect_inputs", "analyze_ticket", "get_agent_requirements", "assign_requirement", "import_implemented_requirements", "get_test_cases", "design_test_cases", "run_test_cases", "get_requirement_work", "complete_requirement_tasks", "save_project_architect_inputs", "get_requirement_diagrams", "combine_requirement_diagrams", "get_project_architecture", "get_project_deletion_preview", "delete_project", "set_requirement_status", "create_standard", "import_standard_rules", "import_standard_rules_grouped", "delete_standard_rules", "get_requirement_context", "list_requirement_attachments", "get_attachment", "add_requirement_attachment", "find_related_code", "find_requirements_for_class", "get_traceability", "list_classes_by_purpose", "refine_class_purposes", "list_agents", "create_agent", "get_agent_work", "list_tickets", "get_ticket", "create_ticket", "update_ticket", "get_implementation_brief", "list_implementation_briefs", "get_portfolio_overview"}
 
 
 async def test_analyze_review_adjust_export(mcp_server):
@@ -472,3 +472,12 @@ async def test_test_cases_are_read_designed_and_not_run_unless_enabled(mcp_serve
         again = data(await call(c, "design_test_cases", project_id="stylesync", requirement_id="M1"))
         assert again["test_cases"] and {i["action"] for i in again["analysis"]["impacts"]} >= {"new"}
         assert (await c.call_tool("run_test_cases", {"project_id": "stylesync", "requirement_id": "M1"})).is_error
+
+
+async def test_implemented_requirements_are_imported(mcp_server):
+    async with Client(mcp_server) as c:
+        out = data(await call(c, "import_implemented_requirements", project_id="stylesync", text="Sign in\nSign out", format="lines", by="Claude"))
+        assert len(out["imported"]) == 2 and out["skipped"] == []
+        listed = data(await call(c, "list_prioritized_requirements", project_id="stylesync"))
+        assert {r["status"] for r in listed["requirements"]} == {"Implemented"}
+        assert (await c.call_tool("import_implemented_requirements", {"project_id": "stylesync", "text": "{", "format": "json"})).is_error

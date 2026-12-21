@@ -192,6 +192,16 @@ API: `PATCH /api/projects/{id}/requirements/{id}/status` (`{status, note, by}`; 
 MCP: `set_requirement_status` (tell it when work starts and finishes), `list_prioritized_requirements(status=[…])`, `get_requirement` (status and history).
 
 
+## Importing requirements that are already implemented
+**Requirements → Import existing requirements** adds what a system already does, e.g. right after its project is created. Paste text or upload a file: JSON or CSV (`id`, `title`, `description`, `stakeholder`, `module`,
+`acceptance_criteria`; only a title or description is needed) and *one per line* use no AI; a free-form document takes one LLM call to split it.
+- They get internal ids and the status **Implemented**, with who imported them in the status history. They are **not analysed**: no tasks, tickets, test cases, priority or scores (the backlog says so and lists them last).
+- They count when a new requirement is analysed (similar and overlapping requirements), but not in the MoSCoW, impact and effort totals.
+- Importing again is safe: a requirement whose id (or title, when it has no id) is already in the backlog is skipped, not changed.
+- *Analyze document* starts a new backlog; imported requirements are carried over into it with everything saved about them.
+
+API: `POST /api/projects/{id}/requirements/import` (`{text, format: document|lines|json|csv}`, job); MCP: `import_implemented_requirements`.
+
 ## Screenshots and images on requirements, and the full context for coding agents
 **Attach images to a requirement** on its page (*Screenshots & images*): choose files, drag and drop them, or paste a screenshot from the clipboard (Ctrl/Cmd+V anywhere on the page);
 add a caption (captions are part of the specification), open an image full size, delete it. PNG, JPEG, GIF and WebP, up to 10 MB each, 30 per requirement.

@@ -41,7 +41,14 @@ class Prioritizer:
         self._log = progress or (lambda message: None)
 
     def prioritize(self, reqs: list[BusinessRequirement]) -> str:
-        """Rank `reqs` in place (llm_priority / llm_rank / moscow / rationale) and return the summary."""
+        """Rank `reqs` in place (llm_priority / llm_rank / moscow / rationale) and return the summary.
+
+        Imported requirements are already implemented: they are not prioritised, only numbered after the others.
+        """
+        imported = [s for s in reqs if s.imported]
+        reqs = [s for s in reqs if not s.imported]
+        for rank, req in enumerate(imported, len(reqs) + 1):
+            req.llm_rank = rank
         if not reqs:
             return ""
         by_id = {s.id: s for s in reqs}

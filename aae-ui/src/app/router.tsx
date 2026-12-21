@@ -14,6 +14,7 @@ const StandardsPage = lazy(() => import('@/features/standards/StandardsPage'));
 const RequirementsPage = lazy(() => import('@/features/requirements/RequirementsPage'));
 const AnalyzeRequirementsPage = lazy(() => import('@/features/requirements/AnalyzeRequirementsPage'));
 const AddRequirementPage = lazy(() => import('@/features/requirements/AddRequirementPage'));
+const ImportRequirementsPage = lazy(() => import('@/features/requirements/ImportRequirementsPage'));
 const RequirementDetailPage = lazy(() => import('@/features/requirements/RequirementDetailPage'));
 const TicketsPage = lazy(() => import('@/features/tickets/TicketsPage'));
 const TicketDetailPage = lazy(() => import('@/features/tickets/TicketDetailPage'));
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
       { path: 'requirements', element: page(<RequirementsPage />) },
       { path: 'requirements/new', element: page(<AddRequirementPage />) },
       { path: 'requirements/analyze', element: page(<AnalyzeRequirementsPage />) },
+      { path: 'requirements/import', element: page(<ImportRequirementsPage />) },
       { path: 'requirements/:id', element: page(<RequirementDetailPage />) },
       { path: 'settings', element: page(<SettingsPage />) },
       { path: 'tickets', element: page(<TicketsPage />) },

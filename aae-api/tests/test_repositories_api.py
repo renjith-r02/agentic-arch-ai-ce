@@ -790,3 +790,21 @@ def test_test_cases_are_designed_listed_exported_and_not_run_unless_enabled(clie
     assert refused.status_code == 400 and "RA_TEST_EXECUTION_ENABLED" in refused.json()["detail"]
     assert client.post(f"{base}/M1/test-cases/run").status_code == 400  # the body is optional
     assert client.get(f"{base}/ghost/test-cases").status_code == 404
+
+
+def test_implemented_requirements_are_imported_and_survive_a_new_analysis(client):
+    base = "/api/projects/stylesync/requirements"
+    made = client.post(f"{base}/import", json={"format": "json", "text": '[{"id": "OLD-1", "title": "Sign in", "acceptanceCriteria": ["Works"]}, "Sign out"]'})
+    assert made.status_code == 202 and made.json()["kind"] == "import"
+    done = wait_job(client, made.json()["id"])
+    assert done["status"] == "succeeded" and len(done["result"]["imported"]) == 2
+    listed = client.get(base).json()
+    assert [(r["title"], r["status"], r["imported"]) for r in listed] == [("Sign in", "Implemented", True), ("Sign out", "Implemented", True)]
+    wait_job(client, client.post("/api/projects/stylesync/analyses", json={"text": "M1 Pay"}).json()["id"])
+    listed = client.get(base).json()
+    assert [r["imported"] for r in listed] == [False, False, True, True] and [r["rank"] for r in listed] == [1, 2, 3, 4]
+    summary = client.get(f"{base}/summary").json()
+    assert summary["total"] == 4 and summary["byStatus"]["Implemented"] == 2 and sum(summary["byMoscow"].values()) == 2
+    assert client.post(f"{base}/import", json={"format": "json", "text": "{"}).status_code == 400
+    assert client.post(f"{base}/import", json={"format": "xml", "text": "x"}).status_code == 422
+    assert client.post("/api/projects/ghost/requirements/import", json={"format": "lines", "text": "x"}).status_code == 404

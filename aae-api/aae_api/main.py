@@ -22,7 +22,7 @@ from requirements_analysis.attachments import MAX_BYTES, AttachmentError, TooLar
 from .settings_api import router as settings_router
 from requirements_analysis.model_settings import SettingsError
 from requirements_analysis.tickets import TicketError
-from .schemas import (BriefMetaOut, BriefOut, ArchitectInputsIn, CombineDiagramsIn, TicketIn, TicketPatch, ProjectCodingAgentsIn, RequirementAssigneeIn, CompleteTasksIn, RunTestCasesIn, TicketTransitionIn, TicketCommentIn, TicketLinkIn, TicketSuggestIn, AcronymIn, CaptionIn, StatusIn, AgentIn, AgentPatch, camelize, AnalyzeOnlyIn, ImpactOut, AddRepositoryIn, RepositorySettingsIn, GraphQueryIn, InspectIn, RepositoryOut, StackOut, AddRequirementIn, AnalysisIn, JobOut, OnboardingIn, PriorityIn, ProjectOut, RequirementOut,
+from .schemas import (BriefMetaOut, BriefOut, ArchitectInputsIn, CombineDiagramsIn, TicketIn, TicketPatch, ProjectCodingAgentsIn, RequirementAssigneeIn, CompleteTasksIn, RunTestCasesIn, TicketTransitionIn, TicketCommentIn, TicketLinkIn, TicketSuggestIn, AcronymIn, CaptionIn, StatusIn, AgentIn, AgentPatch, camelize, AnalyzeOnlyIn, ImpactOut, AddRepositoryIn, RepositorySettingsIn, GraphQueryIn, InspectIn, RepositoryOut, StackOut, AddRequirementIn, ImportRequirementsIn, AnalysisIn, JobOut, OnboardingIn, PriorityIn, ProjectOut, RequirementOut,
                       SummaryOut, requirement_out, summary_out)
 
 
@@ -261,6 +261,13 @@ def add_requirement(project_id: str, body: AddRequirementIn, svc: AnalysisServic
     job = svc.add_requirement(project_id, title=body.title, description=body.description, external_id=body.external_id,
                               stakeholder=body.stakeholder, provider=body.provider, model=body.model, analyze_impact=body.analyze_impact)
     return JobOut.of(job)
+
+
+@router.post("/projects/{project_id}/requirements/import", response_model=JobOut, status_code=202, tags=["requirements"])
+def import_requirements(project_id: str, body: ImportRequirementsIn, svc: AnalysisService = Svc):
+    """Import requirements that are ALREADY IMPLEMENTED: they join the backlog with the status Implemented and are not analysed (no tasks, tickets or scores).
+    `format` json / csv / lines uses no LLM, document one call. Requirements the backlog already has are skipped. Poll `GET /api/jobs/{id}`: `result` = `{imported, skipped}`."""
+    return JobOut.of(svc.import_requirements(project_id, body.text, body.format, by=body.by))
 
 
 @router.post("/projects/{project_id}/requirements/analyze", response_model=JobOut, status_code=202, tags=["impact"])

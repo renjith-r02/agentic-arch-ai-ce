@@ -328,6 +328,8 @@ export interface Requirement {
   tasksDone?: number;
   tasksTotal?: number;
   suggestedStatus?: RequirementStatus | null;
+  /** Already implemented when it was imported: never analysed, so priority, scores and effort are only defaults. */
+  imported?: boolean;
   rank: number;
   statement: string;
   subModule: string;
@@ -417,7 +419,7 @@ export interface AnalysisJob {
   progress: string[];
   runId: string | null;
   error: string | null;
-  kind?: 'analysis' | 'scan' | 'impact' | 'change-plan' | 'diagram' | 'architecture' | 'tasks' | 'test-cases' | 'test-run';
+  kind?: 'analysis' | 'scan' | 'impact' | 'change-plan' | 'diagram' | 'architecture' | 'tasks' | 'test-cases' | 'test-run' | 'import';
   result?: ({ plan: ChangePlan; markdown: string } & ArchitectureView) | null;
   repositoryId?: string | null;
   requirementRef?: string | null;
@@ -610,6 +612,9 @@ export interface AddRequirementRequest {
   description?: string;
   stakeholder?: string;
 }
+
+/** document = free text split by the AI model; the others are read without AI. */
+export type ImportFormat = 'document' | 'lines' | 'json' | 'csv';
 
 export interface AnalysisRequest {
   text?: string;

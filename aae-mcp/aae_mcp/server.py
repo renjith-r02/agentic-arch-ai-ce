@@ -133,6 +133,20 @@ def build_server() -> MCPServer:
         return out
 
     @mcp.tool()
+    def import_implemented_requirements(
+        project_id: str,
+        text: Annotated[str, Field(description="The requirements, in `format`")],
+        format: Annotated[Literal["json", "csv", "lines", "document"], Field(description="json: list of {id, title, description, module, acceptance_criteria}; csv: the same as columns; lines: one per line; document: free text (CALLS AN LLM once)")] = "json",
+        by: str = "mcp-user", timeout_seconds: int = 600) -> dict:
+        """Import requirements that are ALREADY IMPLEMENTED (e.g. of an existing system): they join the backlog with the status Implemented and are not analysed (no tasks,
+        tickets or scores). Ones the backlog already has (same id, or same title without an id) are skipped. Returns the new internal ids and what was skipped."""
+        svc = service()
+        job = svc.wait(svc.import_requirements(project_id, text, format, by=by).id, timeout_seconds)
+        if job.status != "succeeded":
+            raise ValueError(job.error or f"the import did not finish ({job.status})")
+        return {**(job.result or {}), "log": job.progress}
+
+    @mcp.tool()
     def add_requirement(
         project_id: str, title: str, description: str = "",
         external_id: Annotated[str | None, Field(description="Your own reference (e.g. JIRA-123); must be unique in the project. Optional")] = None,

@@ -55,6 +55,7 @@ export default function RequirementDetailPage() {
           {data.id} {data.title}
           {analysis && analysis.externalId !== data.id ? <Badge tone="gray">ext: {analysis.externalId}</Badge> : null}
           <Badge tone={statusTone[data.status] ?? 'gray'}>{data.status}</Badge>
+          {analysis?.imported ? <Badge tone="gray">imported</Badge> : null}
         </h1>
         <div className={styles.titleActions}>
           <Button leftIcon="edit">Edit Requirement</Button>
@@ -72,7 +73,7 @@ export default function RequirementDetailPage() {
             <div id="sec-statement" role="tabpanel" aria-labelledby="req-tab-statement" className={styles.statement}>
               <p>{data.statement}</p>
               <dl className={styles.metaGrid}>
-                <div><dt>Priority:</dt><dd>{data.priority}</dd></div>
+                <div><dt>Priority:</dt><dd>{analysis?.imported ? '—' : data.priority}</dd></div>
                 <div><dt>Source:</dt><dd>{data.source}</dd></div>
                 <div><dt>Owner:</dt><dd>{data.owner}</dd></div>
                 <div><dt>Last Updated:</dt><dd>{formatDateTime(data.updatedAt)}</dd></div>
@@ -80,7 +81,7 @@ export default function RequirementDetailPage() {
             </div>
           </Card>
 
-          {analysis ? (
+          {analysis && !analysis.imported ? (
             <Card id="sec-analysis">
               <CardHeader title="Analysis" icon="sparkles" />
               <dl className={styles.inputs}>
