@@ -108,7 +108,7 @@ class GraphClient:
         """Current source of a function/class (as indexed from the repository)."""
         if not self.exists(project_id):
             return None
-        for label in ("Function", "Class", "Interface"):
+        for label in ("Class", "Interface", "Function"):  # a class before its constructor, which has the same name in Java
             rows = self.graph(project_id).query(f"MATCH (n:{label}) WHERE n.path = $path AND n.name = $name AND n.source IS NOT NULL RETURN n.source, n.lang, n.line_number LIMIT 1",
                                                 {"path": abs_path, "name": name}).result_set
             if rows:

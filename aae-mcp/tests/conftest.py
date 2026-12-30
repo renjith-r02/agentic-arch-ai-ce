@@ -1,3 +1,14 @@
+import atexit
+import os
+import shutil
+import tempfile
+
+# Never touch the developer's real AAE data (~/.aae): a running `aae start` holds its Qdrant store, and tests must not write to its database.
+# Set before anything imports `requirements_analysis.config`, which reads AAE_HOME once.
+_HOME = tempfile.mkdtemp(prefix="aae-test-home-")
+os.environ["AAE_HOME"] = _HOME
+atexit.register(shutil.rmtree, _HOME, True)
+
 import hashlib
 import math
 import re

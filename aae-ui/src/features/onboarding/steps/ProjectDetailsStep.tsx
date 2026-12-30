@@ -1,6 +1,7 @@
 import type { OnboardingData, User } from '@/types';
 import { SelectInput, TextArea, TextInput } from '@/components/ui';
 import { Avatar } from '@/components/ui';
+import { BrowseFolderButton } from '../BrowseFolderButton';
 import { newRepositoryDraft, type Errors } from '../onboardingReducer';
 import { TechStackSelect } from '../TechStackSelect';
 import styles from '../Onboarding.module.css';
@@ -15,6 +16,10 @@ interface Props {
 
 export function ProjectDetailsStep({ data, errors, users, techOptions, onChange }: Props) {
   const owner = users.find((u) => u.id === data.ownerId);
+  const setPrimary = (location: string) => {
+    const [first, ...rest] = data.repositories;
+    onChange({ repositories: [{ ...(first ?? newRepositoryDraft()), location, inspect: undefined, stacks: undefined }, ...rest] });
+  };
   return (
     <div className={styles.formStack}>
       <TextInput label="Project Name" required placeholder="Enter project name" value={data.name} error={errors.name} onChange={(e) => onChange({ name: e.target.value })} autoFocus />
@@ -35,12 +40,12 @@ export function ProjectDetailsStep({ data, errors, users, techOptions, onChange 
         hint="Local folder or git URL. Add more repositories in the next step."
         value={data.repositories[0]?.location ?? ''}
         error={errors.repositories}
-        onChange={(e) => {
-          const [first, ...rest] = data.repositories;
-          const next = { ...(first ?? newRepositoryDraft()), location: e.target.value, inspect: undefined, stacks: undefined };
-          onChange({ repositories: [next, ...rest] });
-        }}
+        onChange={(e) => setPrimary(e.target.value)}
       />
+      <div className={styles.browseRow}>
+        <BrowseFolderButton current={data.repositories[0]?.location ?? ''} label="Browse for the primary repository folder" onPick={setPrimary} />
+        <span className={styles.hint}>or choose a local folder instead of typing its path</span>
+      </div>
     </div>
   );
 }

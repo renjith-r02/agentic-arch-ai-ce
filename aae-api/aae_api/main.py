@@ -136,6 +136,13 @@ def list_stacks():
             for s in STACKS.values()]
 
 
+@router.get("/repositories/browse", tags=["repositories"])
+def browse_folders(path: str | None = Query(None, max_length=4096), svc: AnalysisService = Svc) -> dict:
+    """The sub-folders of `path` on the API machine (the first allowed root when omitted), to pick a repository folder. Only folder names are
+    listed, only under RA_REPO_BROWSE_ROOTS (the home folder by default); git repositories and already onboarded folders are marked."""
+    return camelize(svc.browse_folders(path))
+
+
 @router.post("/repositories/inspect", tags=["repositories"])
 def inspect_repository(body: InspectIn, svc: AnalysisService = Svc) -> dict:
     """Check a local path or git URL before onboarding: exists, git branch/remote, detected stacks, existing project binding."""

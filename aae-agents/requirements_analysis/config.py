@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     # CodeGraphContext CLI (installed separately: `uv tool install codegraphcontext`)
     cgc_command: str = "cgc"
     cgc_timeout_seconds: int = 1800
+    # Folders the "Browse…" button of the repository step may list (this machine's own folders); RA_REPO_BROWSE_ROOTS='["/srv/code"]'
+    repo_browse_roots: list[Path] = [Path.home()]
     repos_workspace: Path = AAE_HOME / "repos"  # where git URLs are cloned
 
     # Running test cases executes the code of the registered repositories on this machine: off unless you trust them

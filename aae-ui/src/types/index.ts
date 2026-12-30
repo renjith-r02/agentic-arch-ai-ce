@@ -585,6 +585,8 @@ export interface ChangePlan {
   risk: 'Low' | 'Medium' | 'High';
   estimatedEffortTokens: number;
   overview: string;
+  /** How much of it the current code already implements (absent on plans written before it was assessed). */
+  implementation?: 'not_started' | 'partial' | 'complete';
   alreadyCovered: string;
   relations: RequirementRelation[];
   changes: PlannedChange[];
@@ -615,6 +617,15 @@ export interface AddRequirementRequest {
 
 /** document = free text split by the AI model; the others are read without AI. */
 export type ImportFormat = 'document' | 'lines' | 'json' | 'csv';
+
+/** Folders on the API machine, for choosing a repository (only under the allowed roots). */
+export interface FolderListing {
+  path: string;
+  parent: string | null;
+  roots: string[];
+  folders: Array<{ name: string; path: string; isGit: boolean; hasAaeConfig: boolean }>;
+  truncated: boolean;
+}
 
 export interface AnalysisRequest {
   text?: string;

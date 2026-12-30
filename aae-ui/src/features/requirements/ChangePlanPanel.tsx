@@ -37,6 +37,12 @@ export function ChangePlanPanel({ plan }: { plan: ChangePlan }) {
         </ul>
       )}
 
+      {plan.implementation === 'complete' || plan.implementation === 'partial' ? (
+        <p className={styles.summary} role="status">
+          <strong>{plan.implementation === 'complete' ? 'Already implemented in the current code.' : 'Partly implemented in the current code.'}</strong>{' '}
+          {plan.implementation === 'complete' ? 'The changes below only verify it.' : 'The changes below are what is still missing.'}
+        </p>
+      ) : null}
       <h4 className={styles.h}>Overview</h4>
       {plan.overview.split(/\n{2,}/).map((p) => <p key={p} className={styles.summary}>{p}</p>)}
       {plan.alreadyCovered && (

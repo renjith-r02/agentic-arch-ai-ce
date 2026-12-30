@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import type { OnboardingData, RepositoryDraft, ScanMode, StackInfo } from '@/types';
 import { Icon } from '@/components/icons/Icon';
 import { Badge, Button, Checkbox, DonutChart, RadioCard, SelectInput, TextInput } from '@/components/ui';
+import { BrowseFolderButton } from '../BrowseFolderButton';
 import { newRepositoryDraft, type Errors } from '../onboardingReducer';
 import styles from '../Onboarding.module.css';
 
@@ -36,6 +38,21 @@ export function ConnectRepositoryStep({ data, errors, branches, stacks, confiden
   const result = primary.inspect;
   const branchOptions = Array.from(new Set([...(result?.branch ? [result.branch] : []), ...branches]));
   const anyInspecting = inspecting.size > 0;
+  // A chosen folder waits here until it is in the form, then it is validated.
+  const [chosen, setChosen] = useState<{ key: string; path: string }>();
+  useEffect(() => {
+    if (chosen && all.find((r) => r.key === chosen.key)?.location === chosen.path) {
+      onInspect(chosen.key);
+      setChosen(undefined);
+    }
+  }, [chosen, all, onInspect]);
+  const handlePicked = (key: string, path: string) => {
+    onChange({ repositories: (all.length ? all : [primary]).map((r) => (r.key === key ? { ...r, location: path, inspect: undefined, stacks: undefined } : r)) });
+    setChosen({ key, path });
+  };
+  const browseButton = (r: RepositoryDraft, label: string) => (
+    <BrowseFolderButton current={r.location} label={label} onPick={(path) => handlePicked(r.key, path)} />
+  );
 
   const stackPicker = (r: RepositoryDraft) =>
     r.inspect?.ok && (
@@ -77,6 +94,10 @@ export function ConnectRepositoryStep({ data, errors, branches, stacks, confiden
           hint="Enter the full HTTPS or SSH URL of your repository, or a local folder path."
           onChange={(e) => onChange({ repositories: [{ ...primary, location: e.target.value, inspect: undefined, stacks: undefined }, ...extra] })}
         />
+        <div className={styles.browseRow}>
+          {browseButton(primary, 'Browse for the repository folder')}
+          <span className={styles.hint}>or choose a local folder instead of typing its path</span>
+        </div>
         <SelectInput
           label="Branch (optional)"
           info="Defaults to the repository's default branch"
@@ -121,6 +142,7 @@ export function ConnectRepositoryStep({ data, errors, branches, stacks, confiden
                       aria-invalid={r.inspect ? !r.inspect.ok : undefined}
                     />
                   </label>
+                  {browseButton(r, `Browse for the folder of repository ${i + 2}`)}
                   <label className={styles.repoFieldSm}>
                     <span>Branch</span>
                     <input value={r.branch ?? ''} placeholder={r.inspect?.branch || 'default'} onChange={(e) => setRepo(r.key, { branch: e.target.value })} />

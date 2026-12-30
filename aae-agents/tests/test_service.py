@@ -73,7 +73,8 @@ def test_failure_is_reported_on_job_and_unready_kb(svc, embedder):
     with pytest.raises(Unavailable):
         svc.start_analysis("stylesync", text="x")
     empty = AnalysisService(knowledge=KnowledgeStore(make_client(":memory:"), embedder), results=svc.results, briefs=svc.briefs,
-                            projects=svc.projects)
+                            projects=svc.projects, repos=svc.repos, standards=svc.standards, tickets=svc.tickets, models=svc.models,
+                            attachments=svc.attachments, views=svc.views)  # only the knowledge base differs: nothing real is opened
     with pytest.raises(Unavailable):
         empty.start_analysis("stylesync", text="x")
 

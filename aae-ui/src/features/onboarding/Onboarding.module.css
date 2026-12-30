@@ -82,3 +82,4 @@
 
 .moreRepos { border-top: 1px solid var(--color-border); padding-top: 12px; }
 .moreRepos summary { cursor: pointer; font-weight: 500; font-size: 13px; margin-bottom: 10px; }
+.browseRow { display: flex; gap: 10px; align-items: center; margin-top: -8px; }

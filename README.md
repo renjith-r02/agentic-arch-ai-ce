@@ -88,6 +88,7 @@ Settings are read from `~/.aae/.env` (`aae init` writes a commented template); r
 | `RA_FALKORDB_PORT` | `6379` | Port of the embedded FalkorDB. If a FalkorDB already answers there, `aae start` uses it. |
 | `RA_TEST_EXECUTION_ENABLED` | `false` | `true` lets *Run test cases* execute the code of your registered repositories on this machine, without a sandbox. |
 | `RA_TEST_TIMEOUT_SECONDS` | `600` | Limit for each test tool in a repository. |
+| `RA_REPO_BROWSE_ROOTS` | your home folder | Folders the **Browse…** button may list when choosing a repository, e.g. `'["/srv/code"]'`. |
 | `RA_CGC_COMMAND` | `cgc` | The CodeGraphContext executable. |
 | `AAE_PORT` / `AAE_HOST` | `8100` / `127.0.0.1` | Where the UI, API and MCP are served (environment variables, e.g. `AAE_PORT=8200 aae start`). |
 | `AAE_HOME` | `~/.aae` | Where everything is stored (environment variable). |
@@ -265,6 +266,8 @@ the projects database) into its root, then **scans** it: [CodeGraphContext](http
 (Python, JS/TS, Java/Kotlin, Go, …) and AAE's own scanners add Docker (Dockerfile/Compose), Unix (shell scripts, Makefiles), Spring Boot
 (Maven/Gradle, `application.yml`, components, REST endpoints), Python and npm manifests/endpoints. Everything lands in the project's own
 FalkorDB graph `aae_<project id>` (the embedded FalkorDB that `aae start` runs on port 6379). Scan again any time; removing a repository purges its graph data.
+
+**Browse…** next to the repository field opens a folder picker instead of typing the path. It lists the folders of the machine the API runs on, because a browser cannot reveal the path of a folder on your own disk, so use it when the API runs on your computer. Only folder names are shown, only under `RA_REPO_BROWSE_ROOTS` (your home folder by default, e.g. `RA_REPO_BROWSE_ROOTS='["/srv/code"]'`); git repositories and folders already in a project are marked. API: `GET /api/repositories/browse?path=`.
 
 Prerequisites: AAE running (`aae start` also starts FalkorDB) and `uv tool install codegraphcontext`
 (kept as an isolated tool; AAE runs it as a subprocess). Settings: `RA_FALKORDB_HOST/PORT/PASSWORD`, `RA_FALKORDB_GRAPH_PREFIX`, `RA_CGC_COMMAND`.

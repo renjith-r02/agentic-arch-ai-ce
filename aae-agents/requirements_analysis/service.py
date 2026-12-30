@@ -1288,6 +1288,12 @@ class AnalysisService:
                     warnings.append(f"scan of {a.name} not started: {e}")
         return project, added, jobs, warnings
 
+    def browse_folders(self, path: str | None = None) -> dict:
+        """The sub-folders of a folder on the API machine, to pick a repository by clicking (only under RA_REPO_BROWSE_ROOTS)."""
+        from .repos.browse import browse
+
+        return browse(path, settings.repo_browse_roots).model_dump()
+
     def start_scan(self, project_id: str, repo_id: str) -> Job:
         repo = self.repos.get(project_id, repo_id)
         self.repos.check_ready()

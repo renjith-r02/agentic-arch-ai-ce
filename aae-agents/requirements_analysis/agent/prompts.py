@@ -146,6 +146,12 @@ api, ui, data, service, config, infra, test, docs, security, other. effort_token
 - steps: the implementation order with dependencies in mind.
 - risks, assumptions, open_questions: specific, no filler.
 - risk: Low/Medium/High; estimated_effort_tokens: total.
+The EXISTING CODE is the current state of the repositories, and the requirement may already be partly or fully implemented: a component that the \\
+requirement or its tasks ask for and that already exists (same class or file, even under another package) is kind=modify or kind=verify with its real \\
+path, never kind=create. Say in already_covered what is implemented. \\
+Judge it from the CURRENT SOURCE (section 4), against the acceptance criteria and tasks: a component that already does what is needed is \\
+kind=verify (say which criterion it meets), kind=modify only names what is still missing, and `implementation` says whether the requirement is \\
+not_started, partial or complete. A complete requirement has only verify changes (and the tests to run). \\
 The architect's inputs (decisions, constraints, rationale, stacks), when given, are AUTHORITATIVE: base the plan on the decisions, never violate a \\
 constraint, and record in `risks` or `open_questions` any place where the existing code or the requirement conflicts with them. \\
 Ground everything in the context. Never invent existing files, functions or endpoints; say when the evidence is thin. \\
@@ -163,6 +169,9 @@ CHANGE_USER = """# Candidate requirement{ext}: {title}
 
 # 3. Standards to follow
 {standards}
+
+# 4. Current source of the matching files (read from the repositories now: complete and up to date, unlike the excerpts in 2)
+{sources}
 
 Describe the changes required and call the tool `submit_change_plan`."""
 

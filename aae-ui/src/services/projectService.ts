@@ -1,4 +1,4 @@
-import type { OnboardingData, Project, ProjectDeletionPreview, ProjectCreated, ProjectStatus, RepositoryInspect, StandardOption, User } from '@/types';
+import type { OnboardingData, Project, ProjectDeletionPreview, ProjectCreated, ProjectStatus, RepositoryInspect, StandardOption, User, FolderListing } from '@/types';
 import { api } from './http';
 
 export interface ProjectQuery {
@@ -34,6 +34,10 @@ export const projectService = {
     return api<OnboardingOptions>('/onboarding/options');
   },
   /** Checks a local path or git URL: exists, branch, detected stacks, and whether it already belongs to a project. */
+  /** The sub-folders of a folder on the API machine (the first allowed root when omitted), to pick a repository. */
+  browseFolders(path?: string): Promise<FolderListing> {
+    return api<FolderListing>(`/repositories/browse${path ? `?path=${encodeURIComponent(path)}` : ''}`);
+  },
   inspectRepository(location: string): Promise<RepositoryInspect> {
     return api<RepositoryInspect>('/repositories/inspect', { method: 'POST', body: { location } });
   },

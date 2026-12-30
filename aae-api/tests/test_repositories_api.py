@@ -808,3 +808,14 @@ def test_implemented_requirements_are_imported_and_survive_a_new_analysis(client
     assert client.post(f"{base}/import", json={"format": "json", "text": "{"}).status_code == 400
     assert client.post(f"{base}/import", json={"format": "xml", "text": "x"}).status_code == 422
     assert client.post("/api/projects/ghost/requirements/import", json={"format": "lines", "text": "x"}).status_code == 404
+
+
+def test_folders_can_be_browsed_under_the_allowed_roots_only(client, tmp_path, monkeypatch):
+    from requirements_analysis.config import settings
+
+    (tmp_path / "shop" / ".git").mkdir(parents=True)
+    monkeypatch.setattr(settings, "repo_browse_roots", [tmp_path])
+    view = client.get("/api/repositories/browse").json()
+    assert view["path"] == str(tmp_path.resolve()) and view["folders"] == [{"name": "shop", "path": str(tmp_path.resolve() / "shop"), "isGit": True, "hasAaeConfig": False}]
+    assert client.get("/api/repositories/browse", params={"path": "/"}).status_code == 400
+    assert client.get("/api/repositories/browse", params={"path": str(tmp_path / "gone")}).status_code == 404

@@ -12,6 +12,7 @@ from ..agent.llm import StructuredLLM
 from ..agent.models import BusinessRequirement, ImpactComponent, now
 from ..agent.result_store import ResultStore
 from ..architect_inputs import architect_section
+from .current_source import as_prompt, current_sources
 from .impact import CodeContext, ImpactAnalyzer, heuristic_risk
 from ..repos.store import RepositoryStore
 from ..standards import StandardsStore
@@ -47,6 +48,8 @@ class PlanStep(BaseModel):
 
 
 class ChangePlanLLM(BaseModel):
+    implementation: Literal["not_started", "partial", "complete"] = Field(
+        default="not_started", description="How much of the requirement the CURRENT SOURCE already implements")
     overview: str
     already_covered: str = ""
     relations: list[RequirementRelation] = Field(default_factory=list)
@@ -78,11 +81,17 @@ class ChangePlan(ChangePlanLLM):
     context: dict = Field(default_factory=dict)
 
 
+_STATUS_TEXT = {"not_started": "not started", "partial": "partly implemented in the current code",
+                "complete": "already implemented in the current code: the changes only verify it"}
+
+
 def to_markdown(p: ChangePlan) -> str:
     """The plan as a Markdown document (for copying into a ticket or a coding agent)."""
     ext = f" ({p.external_id})" if p.external_id else ""
     out = [f"# Change plan: {p.title}{ext}", "", f"*Risk: **{p.risk}** · estimated effort ≈ {p.estimated_effort_tokens:,} coding tokens · {p.source} analysis · {p.generated_at}*", "",
            "## Requirement", "", p.description or p.title, "", "## Overview", "", p.overview or "_No overview._", ""]
+    if p.implementation != "not_started":
+        out += [f"**Implementation status:** {_STATUS_TEXT[p.implementation]}", ""]
     if p.already_covered:
         out += ["## Already covered by the existing system", "", p.already_covered, ""]
     if p.relations:
@@ -142,6 +151,40 @@ class ChangeAnalyzer:
             c.repository = c.repository or repo_of.get(c.component.partition(":")[0], "")
             c.evidence = []
 
+    def _existing_classes(self, project_id: str, names: set[str]) -> dict[str, list[str]]:
+        """name -> absolute paths of the classes / interfaces with that name in the project's code graph."""
+        if not names:
+            return {}
+        rows = self.impact._graph().query(  # type: ignore[attr-defined]  # the graph adapter is typed as object here
+            project_id, "MATCH (c) WHERE (c:Class OR c:Interface) AND c.name IN $names RETURN c.name, c.path", {"names": sorted(names)})
+        found: dict[str, list[str]] = {}
+        for name, path in rows:
+            found.setdefault(name, []).append(path)
+        return found
+
+    def _flag_existing(self, plan: "ChangePlan", project_id: str, repos: list) -> None:
+        """A planned `create` of a class that already exists becomes a `verify` of the real one: the plan must not rebuild implemented code."""
+        planned = {}
+        for c in plan.changes:
+            path, _, symbol = c.component.partition(":")
+            if c.kind == "create" and (name := symbol or path.rsplit("/", 1)[-1].split(".")[0]):
+                planned[name] = c
+        try:
+            existing = self._existing_classes(project_id, set(planned))
+        except Exception as e:  # the graph is optional: without it the plan stays as the LLM wrote it
+            plan.warnings.append(f"Could not check the code graph for components that already exist: {e}")
+            return
+        moved = []
+        for name, abs_paths in existing.items():
+            change, (abs_path, *_) = planned[name], abs_paths
+            repo = self.impact._repo_for(repos, abs_path)
+            rel = abs_path[len(repo.path.rstrip("/")) + 1:] if repo else abs_path
+            moved.append(f"{change.component.partition(':')[0]} -> {rel}")
+            change.kind, change.component, change.repository = "verify", f"{rel}:{name}", repo.name if repo else change.repository
+            change.description = f"Already exists in the code: check that it does what is planned. {change.description}"
+        if moved:
+            plan.warnings.append(f"{len(moved)} component(s) the plan wanted to create already exist, so they are to be verified instead: {'; '.join(moved)}.")
+
     def analyze(self, project_id: str, title: str, description: str, *, external_id: str | None = None, stakeholder: str | None = None,
                 llm: StructuredLLM | None = None, log: Callable[[str], None] = lambda _: None,
                 existing: BusinessRequirement | None = None, exclude_requirement_ids: set[str] | None = None,
@@ -184,19 +227,25 @@ class ChangeAnalyzer:
                     rel = "; ".join(f"{k}: " + ", ".join(f"{r[0]} ({str(r[1]).rsplit('/', 1)[-1]})" if len(r) > 1 else str(r[0]) for r in v[:6]) for k, v in nb.items() if v)
                     code.append(f"- [{h['kind']}] repository {h.get('repository', '')} | path {h['path']} | symbol `{h['name']}`{' | line ' + str(h['line']) if h.get('line') else ''} | similarity {h['score']}\n"
                                 f"  relations: {rel or 'none'}\n  ```\n{(h.get('text') or '')[:600]}\n  ```")
+                listed = {(h["path"], h["name"]) for h in ctx.hits[:14]}
+                for comp in [c for c in ctx.components if c.relation == "similar" and (c.path, c.symbol) not in listed][:8]:  # found by purpose, not by the text search
+                    code.append(f"- [{comp.kind}] repository {comp.repository} | path {comp.path} | symbol `{comp.symbol}`{' | line ' + str(comp.line) if comp.line else ''} | {comp.why}")
                 reqs = "\n".join(f"- {r['id']}" + (f" ({r['external_id']})" if r.get("external_id") not in (None, r["id"]) else "") +
                                  f" [{r.get('moscow')}/{r.get('priority')}] {r['title']}: {(r.get('statement') or '')[:220]} (module {r.get('module')}, similarity {r['score']})"
                                  for r in plan.similar_requirements) or "(none)"
-                user = prompts.CHANGE_USER.format(ext=f" {external_id}" if external_id else "", title=title, description=description or title,
+                sources = current_sources([(c.repository, c.path) for c in ctx.components if c.relation == "similar"], repos)
+                user = prompts.CHANGE_USER.format(sources=as_prompt(sources), ext=f" {external_id}" if external_id else "", title=title, description=description or title,
                                                   stakeholder=f"Stakeholder: {stakeholder}" if stakeholder else "", requirements=reqs, architect=architect_section(architect_inputs),
                                                   n_code=len(code), code="\n".join(code) or "(no related code found)", standards=std_text,
-                                                  decomposition=("# Existing tasks of this requirement (already in the backlog)\n" + "\n".join(
+                                                  decomposition=(f"# Existing tasks of this requirement (already in the backlog; status {existing.status})\n" + "\n".join(
                                                       f"- {x.id or x.title}: {x.title}: {x.description}" for x in existing.tasks) + "\n\n") if existing and existing.tasks else "")
                 res = llm.generate(prompts.CHANGE_SYSTEM, user, ChangePlanLLM, "submit_change_plan", "Submit the detailed implementation plan for the requirement.")
                 for k in ChangePlanLLM.model_fields:
                     setattr(plan, k, getattr(res, k))
                 plan.relations = [r for r in plan.relations if r.requirement_id in known]  # drop hallucinated ids
                 self._normalize_changes(plan, ctx)
+                if scanned:
+                    self._flag_existing(plan, project_id, repos)
                 for r in plan.relations:
                     k = known[r.requirement_id]
                     r.external_id, r.title, r.score = k.get("external_id"), k["title"], k["score"]

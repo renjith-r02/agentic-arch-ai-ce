@@ -15,6 +15,8 @@ from .purpose_index import ClassPurposeIndex
 from ..repos.store import Repository, RepositoryStore
 
 MAX_SEMANTIC = 12
+MAX_DOC_HITS = 4  # Markdown chunks: a requirements document describes the feature in prose and would otherwise crowd out the code
+CODE_KINDS = ("function", "class", "endpoint", "asset")
 EXPAND_TOP = 6
 PURPOSE_HITS = 6
 PURPOSE_MIN_SCORE = 0.45
@@ -74,7 +76,9 @@ class ImpactAnalyzer:
         if self.code_index is not None:
             log("searching the code index (Qdrant)…")
             try:
-                hits = self.code_index.search(project_id, query, limit=MAX_SEMANTIC)
+                code = self.code_index.search(project_id, query, limit=MAX_SEMANTIC, kinds=CODE_KINDS)
+                docs = self.code_index.search(project_id, query, limit=MAX_DOC_HITS, kinds=["doc"])
+                hits = sorted(code + docs, key=lambda h: -h["score"])
             except Exception as e:
                 ctx.warnings.append(f"Qdrant search failed: {e}")
             if not hits:
